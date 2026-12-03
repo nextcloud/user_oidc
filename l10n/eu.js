@@ -3,6 +3,7 @@ OC.L10N.register(
     {
     "Error" : "Errorea",
     "Access forbidden" : "Sarrera debekatuta",
+    "OpenID Connect" : "OpenID Connect",
     "Client ID" : "Bezeroaren IDa",
     "Update" : "Eguneratu",
     "Remove" : "Kendu",
