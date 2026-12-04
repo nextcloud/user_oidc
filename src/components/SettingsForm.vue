@@ -297,7 +297,7 @@
 			{{ t('user_oidc', 'Use unique user ID') }}
 		</NcCheckboxRadioSwitch>
 		<p class="settings-hint">
-			{{ t('user_oidc', 'By default every user will get a unique user ID that is a hashed value of the provider and user ID. This can be turned off but uniqueness of users accross multiple user backends and providers is no longer preserved then.') }}
+			{{ t('user_oidc', 'By default every user will get a unique user ID that is a hashed value of the provider and user ID. This can be turned off but uniqueness of users across multiple user backends and providers is no longer preserved then.') }}
 		</p>
 		<NcNoteCard v-if="!localProvider.settings.uniqueUid" type="warning">
 			{{ t('user_oidc', 'Keep in mind that disabling "Unique user IDs" means that this provider can produce user IDs that are identical to user IDs from other providers (and from other user backends if you are in non-auto-provisioning mode). This means this provider can be potentially used to authenticate as users from other providers/backends. This might be what you want to achieve. In any case, please make sure you trust this provider.') }}
