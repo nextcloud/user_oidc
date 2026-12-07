@@ -1078,17 +1078,18 @@ class LoginController extends BaseOidcController {
 			$sid = $logoutTokenPayload->sid;
 			$sub = $logoutTokenPayload->sub ?? null;
 			try {
-				$oidcSession = $this->sessionMapper->findSessionBySid($sid, $sub, $iss);
-				$oidcSessionsToKill[] = $oidcSession;
-			} catch (DoesNotExistException $e) {
+				$oidcSessionsToKill = $this->sessionMapper->findSessionsBySid($sid, $sub, $iss);
+			} catch (\OCP\DB\Exception $e) {
+				$this->logger->error(
+					'[BackchannelLogout] Database failure while trying to retrieve user session (sid+sub+iss)',
+					['exception' => $e],
+				);
+			}
+
+			if (empty($oidcSessionsToKill)) {
 				// Already-logged-out is a success per OIDC Backchannel Logout 1.0 §2.6.
 				// https://openid.net/specs/openid-connect-backchannel-1_0.html#BCActions
 				$this->logger->debug('[BackchannelLogout] OIDC session not found with sid+sub+iss (expected for a RP-initiated logout)');
-			} catch (MultipleObjectsReturnedException $e) {
-				$this->logger->warning('[BackchannelLogout] Multiple OIDC sessions retrieved (sid+sub+iss). '
-				. 'This should not happen.',
-					['exception' => $e],
-				);
 			}
 		} else {
 			// here we know the sid is not set so the sub is set
