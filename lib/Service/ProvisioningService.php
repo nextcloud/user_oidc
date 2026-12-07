@@ -685,9 +685,6 @@ class ProvisioningService {
 			foreach ($groups as $k => $v) {
 				if (is_object($v)) {
 					// Handle array of objects, e.g. [{gid: "1", displayName: "group1"}, ...]
-					if (empty($v->gid) && $v->gid !== '0' && $v->gid !== 0) {
-						continue;
-					}
 					$group = $v;
 				} elseif (is_string($v)) {
 					// Handle array of strings, e.g. ["group1", "group2", ...]
@@ -695,13 +692,10 @@ class ProvisioningService {
 					// e.g. "{\"gid\":\"group1\",\"displayName\":\"Group 1\"}". Decode these so the
 					// gid and displayName can be read correctly instead of being passed through verbatim.
 					$decoded = json_decode($v, true);
-					if (is_array($decoded) && isset($decoded['gid'])) {
-						if (empty($decoded['gid']) && $decoded['gid'] !== '0' && $decoded['gid'] !== 0) {
-							continue;
-						}
+					if (is_array($decoded) && (array_key_exists('gid', $decoded) || array_key_exists('displayName', $decoded))) {
 						$group = (object)[
-							'gid' => $decoded['gid'],
-							'displayName' => $decoded['displayName'] ?? $decoded['gid'],
+							'gid' => $decoded['gid'] ?? null,
+							'displayName' => $decoded['displayName'] ?? $decoded['gid'] ?? null,
 						];
 					} else {
 						$group = (object)['gid' => $v, 'displayName' => $v];
@@ -710,13 +704,19 @@ class ProvisioningService {
 					continue;
 				}
 
+				$gid = $this->getGroupEntryId($group);
+				if ($gid === null) {
+					$this->logger->debug('Skipped group without a usable gid: ' . json_encode($v));
+					continue;
+				}
+
 				if ($groupsWhitelistRegex) {
-					$matchResult = preg_match($groupsWhitelistRegex, $group->gid);
+					$matchResult = preg_match($groupsWhitelistRegex, $gid);
 					if ($matchResult !== 1) {
 						if ($matchResult === 0) {
-							$this->logger->debug('Skipped group `' . $group->gid . '` for importing as not part of whitelist (not matching the regex)');
+							$this->logger->debug('Skipped group `' . $gid . '` for importing as not part of whitelist (not matching the regex)');
 						} else {
-							$this->logger->debug('Skipped group `' . $group->gid . '` for importing as not part of whitelist (failure when matching)', ['match_result' => $matchResult]);
+							$this->logger->debug('Skipped group `' . $gid . '` for importing as not part of whitelist (failure when matching)', ['match_result' => $matchResult]);
 						}
 						continue;
 					}
@@ -728,7 +728,7 @@ class ProvisioningService {
 						continue;
 					}
 				} else {
-					$group->gid = $this->idService->getId($providerId, $group->gid);
+					$group->gid = $this->idService->getId($providerId, $gid);
 				}
 				$syncGroups[] = $group;
 			}
@@ -737,6 +737,23 @@ class ProvisioningService {
 		}
 
 		return null;
+	}
+
+	/**
+	 * Reads the id of a single group claim entry. Any scalar id is stringified and "0" is a valid
+	 * id; an entry that carries no usable id yields null so that callers can skip it.
+	 */
+	private function getGroupEntryId(object $group): ?string {
+		/** @var mixed $gid */
+		$gid = $group->gid ?? null;
+		if (!is_scalar($gid)) {
+			return null;
+		}
+		$gid = (string)$gid;
+		if ($gid === '') {
+			return null;
+		}
+		return $gid;
 	}
 
 	public function getSyncGroupsOfToken(int $providerId, object $idTokenPayload): ?array {

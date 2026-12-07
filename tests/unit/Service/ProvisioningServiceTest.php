@@ -566,4 +566,76 @@ class ProvisioningServiceTest extends TestCase {
 		);
 	}
 
+	public static function dataGroupIdsOfNestedAndScalarClaims(): array {
+		return [
+			'a numeric gid' => [(object)['gid' => 12345, 'displayName' => 'numeric'], ['12345']],
+			'zero as a numeric gid' => [(object)['gid' => 0, 'displayName' => 'zero'], ['0']],
+			'a boolean gid' => [(object)['gid' => true, 'displayName' => 'boolean'], ['1']],
+			'an array as gid' => [(object)['gid' => ['id1'], 'displayName' => 'array'], []],
+			'an object as gid' => [(object)['gid' => (object)['id' => 'id1'], 'displayName' => 'object'], []],
+			'a numeric gid as a JSON-encoded string' => ['{"gid":12345,"displayName":"numeric"}', ['12345']],
+		];
+	}
+
+	#[DataProvider('dataGroupIdsOfNestedAndScalarClaims')]
+	public function testGroupIdsAreReadAsStrings(mixed $groupEntry, array $expectedGroupIds): void {
+		$providerId = 421;
+
+		$this->providerService
+			->method('getSetting')
+			->willReturnMap([
+				[$providerId, ProviderService::SETTING_GROUP_WHITELIST_REGEX, '', ''],
+				[$providerId, ProviderService::SETTING_MAPPING_GROUPS, 'groups', 'groups'],
+				[$providerId, ProviderService::SETTING_AZURE_GROUP_NAMES, '0', '0'],
+				[$providerId, ProviderService::SETTING_RESOLVE_NESTED_AND_FALLBACK_CLAIMS_MAPPING, '0', '0'],
+			]);
+
+		$this->idService->method('getId')->willReturnArgument(1);
+
+		// Group ids are strings, but a claim may carry any JSON value in the gid: scalars are
+		// stringified, and a nested array or object cannot identify a group and is skipped.
+		$syncGroups = $this->provisioningService->getSyncGroupsOfToken(
+			$providerId,
+			(object)['groups' => [$groupEntry]]
+		);
+
+		$this->assertNotNull($syncGroups);
+		$this->assertSame($expectedGroupIds, array_column($syncGroups, 'gid'));
+	}
+
+	public function testGroupsWithoutGidAreSkipped(): void {
+		$providerId = 421;
+
+		$this->providerService
+			->method('getSetting')
+			->willReturnMap([
+				[$providerId, ProviderService::SETTING_GROUP_WHITELIST_REGEX, '', ''],
+				[$providerId, ProviderService::SETTING_MAPPING_GROUPS, 'groups', 'groups'],
+				[$providerId, ProviderService::SETTING_AZURE_GROUP_NAMES, '0', '0'],
+				[$providerId, ProviderService::SETTING_RESOLVE_NESTED_AND_FALLBACK_CLAIMS_MAPPING, '0', '0'],
+			]);
+
+		$this->idService->method('getId')->willReturnArgument(1);
+
+		// A group without a gid cannot be provisioned, no matter whether it was received as an
+		// object or as a JSON-encoded string. "0" is a valid gid and has to be kept.
+		$idTokenPayload = (object)[
+			'groups' => [
+				(object)['gid' => '', 'displayName' => 'emptyGid'],
+				(object)['displayName' => 'noGid'],
+				'{"gid":"","displayName":"emptyGidAsJsonString"}',
+				'{"displayName":"noGidAsJsonString"}',
+				'{"gid":null,"displayName":"nullGidAsJsonString"}',
+				'{"gid":"0","displayName":"zero"}',
+				'plainGroup',
+			],
+		];
+
+		$syncGroups = $this->provisioningService->getSyncGroupsOfToken($providerId, $idTokenPayload);
+
+		$this->assertNotNull($syncGroups);
+		$this->assertSame(['0', 'plainGroup'], array_column($syncGroups, 'gid'));
+		$this->assertSame(['zero', 'plainGroup'], array_column($syncGroups, 'displayName'));
+	}
+
 }
