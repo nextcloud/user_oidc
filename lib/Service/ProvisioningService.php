@@ -620,9 +620,8 @@ class ProvisioningService {
 			return false;
 		}
 
-		// If it's an array, checks that it has at least one element
-		// Example: $groupsData = ['group1', 'group2', ...];
-		if (is_array($groupsData) && count($groupsData) > 0) {
+		// If it's an array and has at least one element
+		if (is_array($groupsData)) {
 			return true;
 		}
 

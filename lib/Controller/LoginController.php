@@ -815,7 +815,7 @@ class LoginController extends BaseOidcController {
 			$this->sessionMapper->createOrUpdateSession(
 				$idTokenPayload->sid ?? 'fallback-sid',
 				$idTokenPayload->sub ?? 'fallback-sub',
-				$idTokenPayload->iss ?? 'fallback-iss',
+				$idTokenPayload->iss,
 				$authToken->getId(),
 				$this->session->getId(),
 				$idTokenRaw,
