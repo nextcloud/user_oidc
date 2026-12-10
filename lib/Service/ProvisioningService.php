@@ -615,36 +615,7 @@ class ProvisioningService {
 
 		$groupsData = $this->getClaimValues($idTokenPayload, $groupsAttribute, $providerId);
 
-		// If the claim is null or empty, there are no groups.
-		if (empty($groupsData)) {
-			return false;
-		}
-
-		// If it's an array, checks that it has at least one element
-		// Example: $groupsData = ['group1', 'group2', ...];
-		if (is_array($groupsData) && count($groupsData) > 0) {
-			return true;
-		}
-
-		// If it's a comma-separated string
-		// Example: $groupsData = "group1,group2,...";
-		if (is_string($groupsData)) {
-			$groups = array_filter(array_map('trim', explode(',', $groupsData)));
-			return count($groups) > 0;
-		}
-
-		// If it's an object (e.g. [{gid:"1"}, {gid:"2"}])
-		// Example:
-		// $groupsData = [
-		//   {gid: "1"},
-		//   {gid: "2"},
-		//   ...
-		// ];
-		if (is_object($groupsData)) {
-			return !empty(get_object_vars($groupsData));
-		}
-
-		return false;
+		return $this->normalizeGroupClaimValues($groupsData) !== [];
 	}
 
 	private function getSyncGroupsFromClaim(int $providerId, object $idTokenPayload, string $mappingSettingKey, string $defaultClaimName): ?array {
@@ -659,15 +630,7 @@ class ProvisioningService {
 
 		if ($event->hasValue() && $event->getValue() !== null) {
 			// casted to null if empty value
-			$groups = json_decode($event->getValue() ?? '');
-			// support values like group1,group2
-			if (is_string($groups)) {
-				$groups = explode(',', $groups);
-				// remove surrounding spaces in each group
-				$groups = array_map('trim', $groups);
-				// remove empty strings
-				$groups = array_filter($groups);
-			}
+			$groups = $this->normalizeGroupClaimValues(json_decode($event->getValue() ?? ''));
 			$syncGroups = [];
 
 			$token = null;
@@ -685,9 +648,6 @@ class ProvisioningService {
 			foreach ($groups as $k => $v) {
 				if (is_object($v)) {
 					// Handle array of objects, e.g. [{gid: "1", displayName: "group1"}, ...]
-					if (empty($v->gid) && $v->gid !== '0' && $v->gid !== 0) {
-						continue;
-					}
 					$group = $v;
 				} elseif (is_string($v)) {
 					// Handle array of strings, e.g. ["group1", "group2", ...]
@@ -695,13 +655,10 @@ class ProvisioningService {
 					// e.g. "{\"gid\":\"group1\",\"displayName\":\"Group 1\"}". Decode these so the
 					// gid and displayName can be read correctly instead of being passed through verbatim.
 					$decoded = json_decode($v, true);
-					if (is_array($decoded) && isset($decoded['gid'])) {
-						if (empty($decoded['gid']) && $decoded['gid'] !== '0' && $decoded['gid'] !== 0) {
-							continue;
-						}
+					if (is_array($decoded) && (array_key_exists('gid', $decoded) || array_key_exists('displayName', $decoded))) {
 						$group = (object)[
-							'gid' => $decoded['gid'],
-							'displayName' => $decoded['displayName'] ?? $decoded['gid'],
+							'gid' => $decoded['gid'] ?? null,
+							'displayName' => $decoded['displayName'] ?? $decoded['gid'] ?? null,
 						];
 					} else {
 						$group = (object)['gid' => $v, 'displayName' => $v];
@@ -710,13 +667,19 @@ class ProvisioningService {
 					continue;
 				}
 
+				$gid = $this->getGroupEntryId($group);
+				if ($gid === null) {
+					$this->logger->debug('Skipped group without a usable gid: ' . json_encode($v));
+					continue;
+				}
+
 				if ($groupsWhitelistRegex) {
-					$matchResult = preg_match($groupsWhitelistRegex, $group->gid);
+					$matchResult = preg_match($groupsWhitelistRegex, $gid);
 					if ($matchResult !== 1) {
 						if ($matchResult === 0) {
-							$this->logger->debug('Skipped group `' . $group->gid . '` for importing as not part of whitelist (not matching the regex)');
+							$this->logger->debug('Skipped group `' . $gid . '` for importing as not part of whitelist (not matching the regex)');
 						} else {
-							$this->logger->debug('Skipped group `' . $group->gid . '` for importing as not part of whitelist (failure when matching)', ['match_result' => $matchResult]);
+							$this->logger->debug('Skipped group `' . $gid . '` for importing as not part of whitelist (failure when matching)', ['match_result' => $matchResult]);
 						}
 						continue;
 					}
@@ -728,7 +691,7 @@ class ProvisioningService {
 						continue;
 					}
 				} else {
-					$group->gid = $this->idService->getId($providerId, $group->gid);
+					$group->gid = $this->idService->getId($providerId, $gid);
 				}
 				$syncGroups[] = $group;
 			}
@@ -737,6 +700,64 @@ class ProvisioningService {
 		}
 
 		return null;
+	}
+
+	/**
+	 * Brings the value of a groups-like claim into a flat list of group entries, each of them
+	 * being either a group name string or a group object.
+	 *
+	 * Accepted shapes are a comma-separated string, an array of names or objects, an object keyed
+	 * by group name, and any of these JSON-encoded - including one group without an enclosing
+	 * array, e.g. {"gid":"id1","displayName":"group1"}.
+	 *
+	 * @return array<int, mixed> the group entries, each of them a group name string or a group object
+	 */
+	private function normalizeGroupClaimValues(mixed $groups): array {
+		if (is_string($groups)) {
+			$trimmed = trim($groups);
+			// A single group or a whole list may be JSON-encoded, e.g. "{\"gid\":\"id1\"}"
+			if ($trimmed !== '' && ($trimmed[0] === '{' || $trimmed[0] === '[')) {
+				$decoded = json_decode($trimmed);
+				if (is_array($decoded) || is_object($decoded)) {
+					return $this->normalizeGroupClaimValues($decoded);
+				}
+			}
+			// Comma-separated list of group names, e.g. "group1, group2"
+			$names = array_map('trim', explode(',', $trimmed));
+			return array_values(array_filter($names, static fn (string $name): bool => $name !== ''));
+		}
+
+		if (is_object($groups)) {
+			// A single group object, e.g. {"gid":"id1","displayName":"group1"}
+			if (property_exists($groups, 'gid') || property_exists($groups, 'displayName')) {
+				return [$groups];
+			}
+			// Object keyed by group name, e.g. {"group1":{...},"group2":{...}}
+			return array_values(get_object_vars($groups));
+		}
+
+		if (is_array($groups)) {
+			return array_values($groups);
+		}
+
+		return [];
+	}
+
+	/**
+	 * Reads the id of a single group claim entry. Any scalar id is stringified and "0" is a valid
+	 * id; an entry that carries no usable id yields null so that callers can skip it.
+	 */
+	private function getGroupEntryId(object $group): ?string {
+		/** @var mixed $gid */
+		$gid = $group->gid ?? null;
+		if (!is_scalar($gid)) {
+			return null;
+		}
+		$gid = (string)$gid;
+		if ($gid === '') {
+			return null;
+		}
+		return $gid;
 	}
 
 	public function getSyncGroupsOfToken(int $providerId, object $idTokenPayload): ?array {
