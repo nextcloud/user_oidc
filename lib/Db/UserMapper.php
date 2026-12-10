@@ -17,7 +17,6 @@ use OCP\HintException;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\Support\Subscription\IAssertion;
-use Psr\Container\ContainerInterface;
 
 /**
  * @extends QBMapper<User>
@@ -30,7 +29,7 @@ class UserMapper extends QBMapper {
 		IDBConnection $db,
 		private LocalIdService $idService,
 		private IConfig $config,
-		private ContainerInterface $container,
+		private IAssertion $assertion,
 	) {
 		parent::__construct($db, 'user_oidc', User::class);
 		$this->userCache = new CappedMemoryCache();
@@ -221,11 +220,7 @@ class UserMapper extends QBMapper {
 			// just ignore and continue
 		}
 
-		// Resolve the assertion lazily as it depends on the user manager, which in
-		// turn loads this backend. Injecting it directly would create a cycle.
-		/** @var IAssertion $assertion */
-		$assertion = $this->container->get(IAssertion::class);
-		$assertion->createUserIsLegit();
+		$this->assertion->createUserIsLegit();
 
 		$user = new User();
 		$user->setUserId($userId);

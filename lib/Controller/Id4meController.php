@@ -311,7 +311,8 @@ class Id4meController extends BaseOidcController {
 			$backendUser = $this->userMapper->getOrCreate($id4Me->getId(), $plainPayload['sub'], true, $created);
 		} catch (HintException $e) {
 			$this->logger->info('ID4ME user provisioning was rejected', ['exception' => $e]);
-			return $this->build403TemplateResponse($e->getHint(), Http::STATUS_FORBIDDEN, ['reason' => 'user creation denied']);
+			$message = $this->l10n->t('Your account could not be created. Please contact your administrator.');
+			return $this->build403TemplateResponse($message, Http::STATUS_FORBIDDEN, ['reason' => 'user creation denied'], false);
 		}
 		$user = $this->userManager->get($backendUser->getUserId());
 		if ($created) {

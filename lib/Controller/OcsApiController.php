@@ -45,9 +45,8 @@ class OcsApiController extends OCSController {
 	 * @return DataResponse<Http::STATUS_OK, array{user_id: string}, array{}>
 	 *
 	 * 200: The user was created or updated successfully
-	 * 403: Creating a new user is not allowed
 	 *
-	 * @throws OCSForbiddenException
+	 * @throws OCSForbiddenException Creating a new user is not allowed
 	 */
 	#[OpenAPI(scope: OpenAPI::SCOPE_DEFAULT, tags: ['user_oidc_provisioning'])]
 	public function createUser(

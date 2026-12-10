@@ -19,7 +19,6 @@ use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
-use Psr\Container\ContainerInterface;
 
 class UserMapperTest extends TestCase {
 
@@ -35,8 +34,6 @@ class UserMapperTest extends TestCase {
 	/** @var Iconfig|MockObject */
 	private $config;
 
-	private ContainerInterface&MockObject $container;
-
 	private IAssertion&MockObject $assertion;
 
 	public function setUp(): void {
@@ -45,10 +42,9 @@ class UserMapperTest extends TestCase {
 		$this->config = $this->createMock(IConfig::class);
 		$this->idService = $this->createMock(LocalIdService::class);
 		$this->db = $this->createMock(IDBConnection::class);
-		$this->container = $this->createMock(ContainerInterface::class);
 		$this->assertion = $this->createMock(IAssertion::class);
 		$this->userMapper = $this->getMockBuilder(UserMapper::class)
-			->setConstructorArgs([$this->db, $this->idService, $this->config, $this->container])
+			->setConstructorArgs([$this->db, $this->idService, $this->config, $this->assertion])
 			->onlyMethods(['getUser', 'getByProviderAndSub', 'insert', 'update'])
 			->getMock();
 	}
@@ -93,10 +89,6 @@ class UserMapperTest extends TestCase {
 				return $arg;
 			});
 		$this->userMapper->expects(self::never())->method('update');
-		$this->container->expects(self::once())
-			->method('get')
-			->with(IAssertion::class)
-			->willReturn($this->assertion);
 		$this->assertion->expects(self::once())->method('createUserIsLegit');
 
 		$user = $this->userMapper->getOrCreate($providerId, $sub, $id4me);
@@ -123,10 +115,6 @@ class UserMapperTest extends TestCase {
 			->willReturnCallback(function ($arg) {
 				return $arg;
 			});
-		$this->container->expects(self::once())
-			->method('get')
-			->with(IAssertion::class)
-			->willReturn($this->assertion);
 		$this->assertion->expects(self::once())->method('createUserIsLegit');
 
 		$user = $this->userMapper->getOrCreate(1, $longSub);
@@ -148,10 +136,6 @@ class UserMapperTest extends TestCase {
 			->with('new-user')
 			->willThrowException(new DoesNotExistException('No user'));
 
-		$this->container->expects(self::once())
-			->method('get')
-			->with(IAssertion::class)
-			->willReturn($this->assertion);
 		$this->assertion->expects(self::once())
 			->method('createUserIsLegit')
 			->willThrowException(new HintException('The user limit has been reached.'));
@@ -187,7 +171,7 @@ class UserMapperTest extends TestCase {
 				return $arg;
 			});
 		$this->userMapper->expects(self::never())->method('insert');
-		$this->container->expects(self::never())->method('get');
+		$this->assertion->expects(self::never())->method('createUserIsLegit');
 
 		$user = $this->userMapper->getOrCreate(5, 'the-sub');
 		Assert::assertSame(5, $user->getProviderId());
@@ -210,7 +194,7 @@ class UserMapperTest extends TestCase {
 		$this->userMapper->expects(self::never())->method('getUser');
 		$this->userMapper->expects(self::never())->method('update');
 		$this->userMapper->expects(self::never())->method('insert');
-		$this->container->expects(self::never())->method('get');
+		$this->assertion->expects(self::never())->method('createUserIsLegit');
 
 		$user = $this->userMapper->getOrCreate(5, 'the-sub');
 		Assert::assertSame($existing, $user);
@@ -229,6 +213,7 @@ class UserMapperTest extends TestCase {
 			->willReturn($existing);
 		$this->userMapper->expects(self::never())->method('update');
 		$this->userMapper->expects(self::never())->method('insert');
+		$this->assertion->expects(self::never())->method('createUserIsLegit');
 
 		$user = $this->userMapper->getOrCreate(1, 'alice', true);
 		Assert::assertSame($existing, $user);

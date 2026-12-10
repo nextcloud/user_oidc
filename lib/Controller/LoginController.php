@@ -742,8 +742,10 @@ class LoginController extends BaseOidcController {
 				$provisioningResult = $this->provisioningService->provisionUser($userId, $providerId, $idTokenPayload, $existingUser);
 			} catch (HintException $e) {
 				$this->logger->info('OIDC user provisioning was rejected', ['exception' => $e]);
+				$this->logLoginFailure('user_creation_denied', $providerId, $userId);
 				$this->cleanupSessionState($sessionKeySuffix);
-				return $this->build403TemplateResponse($e->getHint(), Http::STATUS_FORBIDDEN, ['reason' => 'user creation denied']);
+				$message = $this->l10n->t('Your account could not be created. Please contact your administrator.');
+				return $this->build403TemplateResponse($message, Http::STATUS_FORBIDDEN, ['reason' => 'user creation denied'], false);
 			}
 			$user = $provisioningResult['user'];
 			if ($existingUser === null && $user !== null) {
