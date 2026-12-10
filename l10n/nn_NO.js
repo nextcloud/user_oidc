@@ -7,6 +7,7 @@ OC.L10N.register(
     "Update" : "Oppdater",
     "Remove" : "Fjern",
     "Cancel" : "Cancel",
-    "Delete" : "Slett"
+    "Delete" : "Slett",
+    "Submit" : "Send inn"
 },
 "nplurals=2; plural=(n != 1);");
