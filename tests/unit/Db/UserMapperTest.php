@@ -7,41 +7,41 @@
 
 declare(strict_types=1);
 
-use OCA\UserOIDC\Db\User;
+use NCU\User\Directory\AlreadyAssignedException;
+use NCU\User\Directory\IDirectoryEntry;
+use NCU\User\Directory\IUserDirectory;
 use OCA\UserOIDC\Db\UserMapper;
 use OCA\UserOIDC\Service\LocalIdService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\IConfig;
-use OCP\IDBConnection;
 use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 class UserMapperTest extends TestCase {
-
-	/** @var LocalIdService|MockObject */
-	private $idService;
-
-	/** @var IDBConnection|MockObject */
-	private $db;
-
-	/** @var UserMapper|MockObject */
-	private $userMapper;
-
-	/** @var Iconfig|MockObject */
-	private $config;
+	private LocalIdService&MockObject $idService;
+	private IUserDirectory&MockObject $directory;
+	private IConfig&MockObject $config;
+	private UserMapper $userMapper;
 
 	public function setUp(): void {
 		parent::setUp();
 
-		$this->config = $this->createMock(IConfig::class);
 		$this->idService = $this->createMock(LocalIdService::class);
-		$this->db = $this->createMock(IDBConnection::class);
-		$this->userMapper = $this->getMockBuilder(UserMapper::class)
-			->setConstructorArgs([$this->db, $this->idService, $this->config])
-			->onlyMethods(['getUser', 'getByProviderAndSub', 'insert', 'update'])
-			->getMock();
+		$this->directory = $this->createMock(IUserDirectory::class);
+		$this->config = $this->createMock(IConfig::class);
+		$this->config->method('getSystemValue')->with('user_oidc', [])->willReturn([]);
+		$this->userMapper = new UserMapper($this->directory, $this->idService, $this->config);
+	}
+
+	private function entry(string $uid, string $externalId, string $backendId = UserMapper::BACKEND_ID): IDirectoryEntry&MockObject {
+		$entry = $this->createMock(IDirectoryEntry::class);
+		$entry->method('getLegacyUid')->willReturn($uid);
+		$entry->method('getIdentifier')->willReturn($uid);
+		$entry->method('getExternalId')->willReturn($externalId);
+		$entry->method('getBackendId')->willReturn($backendId);
+		return $entry;
 	}
 
 	public static function dataCreate(): array {
@@ -68,117 +68,141 @@ class UserMapperTest extends TestCase {
 
 	#[DataProvider('dataCreate')]
 	public function testCreate(int $providerId, string $sub, string $generatedId, bool $id4me, string $expected): void {
-		$this->userMapper->expects($id4me ? self::never() : self::once())
-			->method('getByProviderAndSub')
-			->willThrowException(new DoesNotExistException('No user'));
-
+		$this->directory->expects($id4me ? self::never() : self::once())
+			->method('getByExternalId')
+			->with(UserMapper::BACKEND_ID, $providerId . ':' . $sub)
+			->willReturn(null);
 		$this->idService->expects(self::once())->method('getId')->with($providerId, $sub, $id4me)->willReturn($generatedId);
+		$this->directory->method('getByLegacyUid')->with($expected)->willReturn(null);
 
-		$this->userMapper->expects(self::once())
-			->method('getUser')
-			->willThrowException(new DoesNotExistException('No user'));
+		$externalId = $id4me ? 'uid:' . $expected : $providerId . ':' . $sub;
+		$this->directory->expects(self::once())
+			->method('assign')
+			->with(UserMapper::BACKEND_ID, $externalId, $expected)
+			->willReturn($this->entry($expected, $externalId));
 
-		$this->userMapper->expects(self::once())
-			->method('insert')
-			->willReturnCallback(function ($arg) {
-				return $arg;
-			});
-		$this->userMapper->expects(self::never())->method('update');
-
-		$user = $this->userMapper->getOrCreate($providerId, $sub, $id4me);
-		Assert::assertEquals($expected, $user->getUserId());
-		Assert::assertSame($id4me ? null : $providerId, $user->getProviderId());
-		Assert::assertSame($id4me ? null : $sub, $user->getSub());
+		$user = $this->userMapper->getOrCreate($providerId, $sub, $id4me, $created);
+		Assert::assertSame($expected, $user->getUserId());
+		Assert::assertTrue($created);
 	}
 
 	public function testCreateHashesOverlongSub(): void {
-		$longSub = str_repeat('a', 300);
-
-		$this->userMapper->expects(self::once())
-			->method('getByProviderAndSub')
-			->willThrowException(new DoesNotExistException('No user'));
-
+		$externalId = '1:' . hash('sha256', str_repeat('a', 300));
+		$this->directory->expects(self::once())->method('getByExternalId')->with(UserMapper::BACKEND_ID, $externalId)->willReturn(null);
 		$this->idService->expects(self::once())->method('getId')->willReturn('short-user-id');
+		$this->directory->expects(self::once())
+			->method('assign')
+			->with(UserMapper::BACKEND_ID, $externalId, 'short-user-id')
+			->willReturn($this->entry('short-user-id', $externalId));
 
-		$this->userMapper->expects(self::once())
-			->method('getUser')
-			->willThrowException(new DoesNotExistException('No user'));
-
-		$this->userMapper->expects(self::once())
-			->method('insert')
-			->willReturnCallback(function ($arg) {
-				return $arg;
-			});
-
-		$user = $this->userMapper->getOrCreate(1, $longSub);
-		Assert::assertSame(hash('sha256', $longSub), $user->getSub());
+		$this->userMapper->getOrCreate(1, str_repeat('a', 300));
 	}
 
 	public function testGetOrCreateBackfillsExistingUserWithoutStableIdentifier(): void {
 		// simulates an account provisioned before provider_id/sub existed:
 		// not found by that pair yet, but its computed uid already exists
-		$existing = new User();
-		$existing->setUserId('existing-user');
-		$existing->setDisplayName('Existing User');
+		$existing = $this->entry('existing-user', 'uid:existing-user');
+		$existing->method('getDisplayName')->willReturn('Existing User');
 
-		$this->userMapper->expects(self::once())
-			->method('getByProviderAndSub')
-			->willThrowException(new DoesNotExistException('No user'));
-
+		$this->directory->expects(self::once())->method('getByExternalId')->with(UserMapper::BACKEND_ID, '5:the-sub')->willReturn(null);
 		$this->idService->expects(self::once())->method('getId')->willReturn('existing-user');
+		$this->directory->method('getByLegacyUid')->with('existing-user')->willReturn($existing);
+		$this->directory->expects(self::once())
+			->method('setExternalId')
+			->with($existing, '5:the-sub')
+			->willReturn($this->entry('existing-user', '5:the-sub'));
+		$this->directory->expects(self::never())->method('assign');
 
-		$this->userMapper->expects(self::once())
-			->method('getUser')
-			->willReturn($existing);
-
-		$this->userMapper->expects(self::once())
-			->method('update')
-			->willReturnCallback(function ($arg) {
-				return $arg;
-			});
-		$this->userMapper->expects(self::never())->method('insert');
-
-		$user = $this->userMapper->getOrCreate(5, 'the-sub');
-		Assert::assertSame(5, $user->getProviderId());
-		Assert::assertSame('the-sub', $user->getSub());
+		$user = $this->userMapper->getOrCreate(5, 'the-sub', created: $created);
+		Assert::assertSame('5:the-sub', $user->getEntry()?->getExternalId());
+		Assert::assertFalse($created);
 	}
 
 	public function testGetOrCreateReturnsExistingUserByProviderAndSubWithoutComputingAUid(): void {
-		$existing = new User();
-		$existing->setUserId('existing-user');
-		$existing->setDisplayName('Existing User');
-		$existing->setProviderId(5);
-		$existing->setSub('the-sub');
-
-		$this->userMapper->expects(self::once())
-			->method('getByProviderAndSub')
-			->with(5, 'the-sub')
-			->willReturn($existing);
-
+		$existing = $this->entry('existing-user', '5:the-sub');
+		$this->directory->expects(self::once())->method('getByExternalId')->with(UserMapper::BACKEND_ID, '5:the-sub')->willReturn($existing);
 		$this->idService->expects(self::never())->method('getId');
-		$this->userMapper->expects(self::never())->method('getUser');
-		$this->userMapper->expects(self::never())->method('update');
-		$this->userMapper->expects(self::never())->method('insert');
+		$this->directory->expects(self::never())->method('assign');
 
 		$user = $this->userMapper->getOrCreate(5, 'the-sub');
-		Assert::assertSame($existing, $user);
+		Assert::assertSame($existing, $user->getEntry());
 	}
 
 	public function testGetOrCreateDoesNotResolveId4meThroughProviderAndSub(): void {
-		$existing = new User();
-		$existing->setUserId('id4me-user');
-		$existing->setDisplayName('ID4me User');
-
-		$this->userMapper->expects(self::never())->method('getByProviderAndSub');
+		$existing = $this->entry('id4me-user', 'uid:id4me-user');
+		$this->directory->expects(self::never())->method('getByExternalId');
 		$this->idService->expects(self::once())->method('getId')->with(1, 'alice', true)->willReturn('id4me-user');
-		$this->userMapper->expects(self::once())
-			->method('getUser')
-			->with('id4me-user')
-			->willReturn($existing);
-		$this->userMapper->expects(self::never())->method('update');
-		$this->userMapper->expects(self::never())->method('insert');
+		$this->directory->method('getByLegacyUid')->with('id4me-user')->willReturn($existing);
+		$this->directory->expects(self::never())->method('setExternalId');
+		$this->directory->expects(self::never())->method('assign');
 
 		$user = $this->userMapper->getOrCreate(1, 'alice', true);
-		Assert::assertSame($existing, $user);
+		Assert::assertSame($existing, $user->getEntry());
+	}
+
+	public static function dataNotOwnUser(): array {
+		return [
+			'user of another backend' => ['alice', 'alice', 'database'],
+			'uid only matching case-insensitively' => ['Alice', 'alice', UserMapper::BACKEND_ID],
+		];
+	}
+
+	#[DataProvider('dataNotOwnUser')]
+	public function testGetUserIgnoresOtherUsers(string $requested, string $stored, string $backendId): void {
+		$this->directory->method('getByLegacyUid')->with($requested)->willReturn($this->entry($stored, 'uid:' . $stored, $backendId));
+
+		$this->expectException(DoesNotExistException::class);
+		$this->userMapper->getUser($requested);
+	}
+
+	public function testGetOrCreateUsesAccountOfAnotherBackend(): void {
+		$this->directory->method('getByExternalId')->willReturn(null);
+		$this->idService->method('getId')->willReturn('Alice');
+		$this->directory->method('getByLegacyUid')->with('Alice')->willReturn($this->entry('alice', 'alice', 'database'));
+		$this->directory->expects(self::never())->method('assign');
+		$this->directory->expects(self::never())->method('setExternalId');
+		$this->directory->expects(self::never())->method('setDisplayName');
+
+		$user = $this->userMapper->getOrCreate(5, 'the-sub', created: $created);
+		Assert::assertSame('alice', $user->getUserId());
+		Assert::assertNull($user->getEntry());
+		Assert::assertFalse($created);
+
+		$user->setDisplayName('Not stored');
+		Assert::assertSame($user, $this->userMapper->update($user));
+	}
+
+	public function testGetOrCreateRefusesUidOfOwnUserDifferingByCase(): void {
+		$this->directory->method('getByExternalId')->willReturn(null);
+		$this->idService->method('getId')->willReturn('Alice');
+		$this->directory->method('getByLegacyUid')->with('Alice')->willReturn($this->entry('alice', '5:other-sub'));
+		$this->directory->expects(self::once())
+			->method('assign')
+			->with(UserMapper::BACKEND_ID, '5:the-sub', 'Alice')
+			->willThrowException(new AlreadyAssignedException('Alice is already assigned to another user'));
+
+		$this->expectException(AlreadyAssignedException::class);
+		$this->userMapper->getOrCreate(5, 'the-sub');
+	}
+
+	public static function dataMatchEmail(): array {
+		return [
+			'default' => [[], true],
+			'enabled' => [['user_search_match_emails' => true], true],
+			'disabled' => [['user_search_match_emails' => false], false],
+		];
+	}
+
+	#[DataProvider('dataMatchEmail')]
+	public function testSearchHonorsMatchEmailSetting(array $systemConfig, bool $matchEmail): void {
+		$config = $this->createMock(IConfig::class);
+		$config->method('getSystemValue')->with('user_oidc', [])->willReturn($systemConfig);
+		$this->directory->expects(self::once())
+			->method('search')
+			->with(UserMapper::BACKEND_ID, 'ali', 10, 5, $matchEmail)
+			->willReturn([$this->entry('alice', '5:the-sub')]);
+
+		$mapper = new UserMapper($this->directory, $this->idService, $config);
+		Assert::assertSame(['alice' => ''], $mapper->findDisplayNames('ali', 10, 5));
 	}
 }
