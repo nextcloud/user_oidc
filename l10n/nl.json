@@ -48,7 +48,7 @@
     "No providers registered." : "Geen providers geregistreerd.",
     "Client ID" : "Client-ID",
     "Discovery endpoint" : "Ontdekkingseindpunt",
-    "Backchannel Logout URL" : "Backchannel logout-URL",
+    "Backchannel Logout URL" : "Backchannel-logout-URL",
     "Redirect URI (to be authorized in the provider client configuration)" : "Omleidings-URI (moet worden toegestaan in de clientconfiguratie van de provider)",
     "Update" : "Bijwerken",
     "Remove" : "Verwijderen",
