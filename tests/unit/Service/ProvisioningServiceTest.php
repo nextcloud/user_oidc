@@ -466,6 +466,28 @@ class ProvisioningServiceTest extends TestCase {
 				'',
 				true,
 			],
+			// a single group without an enclosing array
+			[
+				'1',
+				'groupName1',
+				(object)[
+					'groups' => (object)[
+						'gid' => '1',
+						'displayName' => 'groupName1',
+					],
+				],
+				'',
+				true,
+			],
+			[
+				'1',
+				'groupName1',
+				(object)[
+					'groups' => '{"gid":"1","displayName":"groupName1"}',
+				],
+				'',
+				true,
+			],
 			[
 				'1',
 				'group2',
@@ -564,6 +586,167 @@ class ProvisioningServiceTest extends TestCase {
 			$providerId,
 			$payload
 		);
+	}
+
+	public static function dataGetSyncGroupsOfToken(): array {
+		return [
+			'a single group name' => ['group1', ['group1'], ['group1']],
+			'comma separated group names' => ['group1, group2 ,group3', ['group1', 'group2', 'group3'], ['group1', 'group2', 'group3']],
+			'an array of group names' => [['group1', 'group2'], ['group1', 'group2'], ['group1', 'group2']],
+			'an array of group objects' => [
+				[(object)['gid' => 'id1', 'displayName' => 'group1'], (object)['gid' => 'id2', 'displayName' => 'group2']],
+				['id1', 'id2'],
+				['group1', 'group2'],
+			],
+			'an array of JSON-encoded group objects' => [['{"gid":"id1","displayName":"group1"}'], ['id1'], ['group1']],
+			'a single group object' => [(object)['gid' => 'id1', 'displayName' => 'group1'], ['id1'], ['group1']],
+			'a single JSON-encoded group object' => ['{"gid":"id1","displayName":"group1"}', ['id1'], ['group1']],
+			'a single group object without display name' => [(object)['gid' => 'id1'], ['id1'], [null]],
+			'a JSON-encoded list of group names' => ['["group1","group2"]', ['group1', 'group2'], ['group1', 'group2']],
+			'a JSON-encoded list of group objects' => [
+				'[{"gid":"id1","displayName":"group1"},{"gid":"id2","displayName":"group2"}]',
+				['id1', 'id2'],
+				['group1', 'group2'],
+			],
+			'an object keyed by group name' => [
+				(object)['group1' => (object)['gid' => 'id1', 'displayName' => 'group1']],
+				['id1'],
+				['group1'],
+			],
+			'an empty claim' => ['', [], []],
+			'an empty array' => [[], [], []],
+		];
+	}
+
+	#[DataProvider('dataGetSyncGroupsOfToken')]
+	public function testGetSyncGroupsOfToken(mixed $claimValue, array $expectedGids, array $expectedDisplayNames): void {
+		$providerId = 421;
+
+		$this->providerService
+			->method('getSetting')
+			->willReturnMap([
+				[$providerId, ProviderService::SETTING_GROUP_WHITELIST_REGEX, '', ''],
+				[$providerId, ProviderService::SETTING_MAPPING_GROUPS, 'groups', 'groups'],
+				[$providerId, ProviderService::SETTING_AZURE_GROUP_NAMES, '0', '0'],
+				[$providerId, ProviderService::SETTING_RESOLVE_NESTED_AND_FALLBACK_CLAIMS_MAPPING, '0', '0'],
+			]);
+
+		$this->idService->method('getId')->willReturnArgument(1);
+
+		$syncGroups = $this->provisioningService->getSyncGroupsOfToken($providerId, (object)['groups' => $claimValue]);
+
+		$this->assertNotNull($syncGroups);
+		$this->assertSame($expectedGids, array_column($syncGroups, 'gid'));
+		$this->assertSame($expectedDisplayNames, array_map(
+			static fn (object $group): ?string => $group->displayName ?? null,
+			$syncGroups
+		));
+	}
+
+	public static function dataHasGroups(): array {
+		return [
+			'a single group name' => ['group1', true],
+			'comma separated group names' => ['group1,group2', true],
+			'an array of group names' => [['group1'], true],
+			'an array of group objects' => [[(object)['gid' => 'id1', 'displayName' => 'group1']], true],
+			'a single group object' => [(object)['gid' => 'id1', 'displayName' => 'group1'], true],
+			'a single JSON-encoded group object' => ['{"gid":"id1","displayName":"group1"}', true],
+			'a JSON-encoded list of group names' => ['["group1","group2"]', true],
+			'zero as group name' => ['0', true],
+			'an empty claim' => ['', false],
+			'an empty array' => [[], false],
+			'a null claim' => [null, false],
+			'a claim without group names' => [',  ,', false],
+		];
+	}
+
+	#[DataProvider('dataHasGroups')]
+	public function testHasGroups(mixed $claimValue, bool $expected): void {
+		$providerId = 421;
+
+		$this->providerService
+			->method('getSetting')
+			->willReturnMap([
+				[$providerId, ProviderService::SETTING_MAPPING_GROUPS, 'groups', 'groups'],
+				[$providerId, ProviderService::SETTING_RESOLVE_NESTED_AND_FALLBACK_CLAIMS_MAPPING, '0', '0'],
+			]);
+
+		$this->assertSame(
+			$expected,
+			$this->provisioningService->hasGroups($providerId, (object)['groups' => $claimValue])
+		);
+	}
+
+	public static function dataGroupIdsOfNestedAndScalarClaims(): array {
+		return [
+			'a numeric gid' => [(object)['gid' => 12345, 'displayName' => 'numeric'], ['12345']],
+			'zero as a numeric gid' => [(object)['gid' => 0, 'displayName' => 'zero'], ['0']],
+			'a boolean gid' => [(object)['gid' => true, 'displayName' => 'boolean'], ['1']],
+			'an array as gid' => [(object)['gid' => ['id1'], 'displayName' => 'array'], []],
+			'an object as gid' => [(object)['gid' => (object)['id' => 'id1'], 'displayName' => 'object'], []],
+			'a numeric gid as a JSON-encoded string' => ['{"gid":12345,"displayName":"numeric"}', ['12345']],
+		];
+	}
+
+	#[DataProvider('dataGroupIdsOfNestedAndScalarClaims')]
+	public function testGroupIdsAreReadAsStrings(mixed $groupEntry, array $expectedGroupIds): void {
+		$providerId = 421;
+
+		$this->providerService
+			->method('getSetting')
+			->willReturnMap([
+				[$providerId, ProviderService::SETTING_GROUP_WHITELIST_REGEX, '', ''],
+				[$providerId, ProviderService::SETTING_MAPPING_GROUPS, 'groups', 'groups'],
+				[$providerId, ProviderService::SETTING_AZURE_GROUP_NAMES, '0', '0'],
+				[$providerId, ProviderService::SETTING_RESOLVE_NESTED_AND_FALLBACK_CLAIMS_MAPPING, '0', '0'],
+			]);
+
+		$this->idService->method('getId')->willReturnArgument(1);
+
+		// Group ids are strings, but a claim may carry any JSON value in the gid: scalars are
+		// stringified, and a nested array or object cannot identify a group and is skipped.
+		$syncGroups = $this->provisioningService->getSyncGroupsOfToken(
+			$providerId,
+			(object)['groups' => [$groupEntry]]
+		);
+
+		$this->assertNotNull($syncGroups);
+		$this->assertSame($expectedGroupIds, array_column($syncGroups, 'gid'));
+	}
+
+	public function testGroupsWithoutGidAreSkipped(): void {
+		$providerId = 421;
+
+		$this->providerService
+			->method('getSetting')
+			->willReturnMap([
+				[$providerId, ProviderService::SETTING_GROUP_WHITELIST_REGEX, '', ''],
+				[$providerId, ProviderService::SETTING_MAPPING_GROUPS, 'groups', 'groups'],
+				[$providerId, ProviderService::SETTING_AZURE_GROUP_NAMES, '0', '0'],
+				[$providerId, ProviderService::SETTING_RESOLVE_NESTED_AND_FALLBACK_CLAIMS_MAPPING, '0', '0'],
+			]);
+
+		$this->idService->method('getId')->willReturnArgument(1);
+
+		// A group without a gid cannot be provisioned, no matter whether it was received as an
+		// object or as a JSON-encoded string. "0" is a valid gid and has to be kept.
+		$idTokenPayload = (object)[
+			'groups' => [
+				(object)['gid' => '', 'displayName' => 'emptyGid'],
+				(object)['displayName' => 'noGid'],
+				'{"gid":"","displayName":"emptyGidAsJsonString"}',
+				'{"displayName":"noGidAsJsonString"}',
+				'{"gid":null,"displayName":"nullGidAsJsonString"}',
+				'{"gid":"0","displayName":"zero"}',
+				'plainGroup',
+			],
+		];
+
+		$syncGroups = $this->provisioningService->getSyncGroupsOfToken($providerId, $idTokenPayload);
+
+		$this->assertNotNull($syncGroups);
+		$this->assertSame(['0', 'plainGroup'], array_column($syncGroups, 'gid'));
+		$this->assertSame(['zero', 'plainGroup'], array_column($syncGroups, 'displayName'));
 	}
 
 }

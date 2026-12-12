@@ -495,7 +495,12 @@ The following formats are supported for the groups claim:
 
 * String list of group names: `"groups": "group1,group2,group3"`
 * Array of group name strings: `"groups": ["group1", "group2", "group3"]`
-* Object with name and id: `"groups": [{ "gid": "id1", "displayName": "group1" }, ...]`
+* Array of objects with name and id: `"groups": [{ "gid": "id1", "displayName": "group1" }, ...]`
+* Array of JSON-encoded objects with name and id: `"groups": ["{ \"gid\": \"id1\", \"displayName\": \"group1\" }", ...]`
+
+A provider that sends exactly one group may omit the enclosing array, so each of the formats
+above is also accepted for a single group: `"groups": { "gid": "id1", "displayName": "group1" }`.
+Entries without a group id are ignored.
 
 ### EntraID and Microsoft graph
 
