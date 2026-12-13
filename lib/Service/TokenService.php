@@ -14,9 +14,7 @@ use OC\Authentication\Token\IProvider;
 use OCA\UserOIDC\AppInfo\Application;
 use OCA\UserOIDC\Db\ProviderMapper;
 use OCA\UserOIDC\Event\UserObtainedTokenEvent;
-use OCA\UserOIDC\Exception\ClientSecretDecryptionFailedException;
 use OCA\UserOIDC\Exception\TokenExchangeFailedException;
-use OCA\UserOIDC\Helper\HttpClientHelper;
 use OCA\UserOIDC\Model\Token;
 use OCA\UserOIDC\Vendor\Firebase\JWT\JWT;
 use OCP\App\IAppManager;
@@ -38,7 +36,6 @@ use OCP\IUserSession;
 use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
 use OCP\PreConditionNotMetException;
-use OCP\Security\ICrypto;
 use OCP\Session\Exceptions\SessionNotAvailableException;
 use Psr\Log\LoggerInterface;
 
@@ -55,14 +52,13 @@ class TokenService {
 	private IClient $client;
 
 	public function __construct(
-		public HttpClientHelper $clientService,
+		private OIDCService $oidcService,
 		private ISession $session,
 		private IUserSession $userSession,
 		private IProvider $tokenProvider,
 		private IConfig $config,
 		private IAppConfig $appConfig,
 		private LoggerInterface $logger,
-		private ICrypto $crypto,
 		private IRequest $request,
 		private IURLGenerator $urlGenerator,
 		private IEventDispatcher $eventDispatcher,
@@ -72,14 +68,6 @@ class TokenService {
 		private ILockingProvider $lockingProvider,
 		private ITimeFactory $timeFactory,
 	) {
-	}
-
-	private function decryptClientSecret(string $secret): string {
-		try {
-			return $secret === '' ? '' : $this->crypto->decrypt($secret);
-		} catch (\Exception $e) {
-			throw new ClientSecretDecryptionFailedException('Failed to decrypt OIDC client secret', 0, $e);
-		}
 	}
 
 	public function storeToken(array $tokenData): Token {
@@ -264,17 +252,11 @@ class TokenService {
 			$oidcProvider = $this->providerMapper->getProvider($token->getProviderId());
 			$discovery = $this->discoveryService->obtainDiscovery($oidcProvider);
 
-			$clientSecret = $this->decryptClientSecret($oidcProvider->getClientSecret());
 			$this->logger->debug('[TokenService] Refreshing the token: ' . $discovery['token_endpoint']);
-			$body = $this->clientService->post(
-				$discovery['token_endpoint'],
-				[
-					'client_id' => $oidcProvider->getClientId(),
-					'client_secret' => $clientSecret,
-					'grant_type' => 'refresh_token',
-					'refresh_token' => $token->getRefreshToken(),
-				]
-			);
+			$body = $this->oidcService->requestToken($oidcProvider, $discovery, [
+				'grant_type' => 'refresh_token',
+				'refresh_token' => $token->getRefreshToken(),
+			]);
 
 			$bodyArray = json_decode(trim($body), true, 512, JSON_THROW_ON_ERROR);
 			$this->logger->debug('[TokenService] ---- Refresh token success');
@@ -352,11 +334,8 @@ class TokenService {
 		}
 
 		try {
-			$clientSecret = $this->decryptClientSecret($oidcProvider->getClientSecret());
 			$this->logger->debug('[TokenService] Exchanging the token: ' . $discovery['token_endpoint']);
 			$tokenEndpointParams = [
-				'client_id' => $oidcProvider->getClientId(),
-				'client_secret' => $clientSecret,
 				'grant_type' => 'urn:ietf:params:oauth:grant-type:token-exchange',
 				'subject_token' => $loginToken->getAccessToken(),
 				'subject_token_type' => 'urn:ietf:params:oauth:token-type:access_token',
@@ -374,10 +353,7 @@ class TokenService {
 				$tokenEndpointParams['prompt'] = $oidcConfig['prompt'];
 			}
 			// more in https://www.keycloak.org/securing-apps/token-exchange
-			$body = $this->clientService->post(
-				$discovery['token_endpoint'],
-				$tokenEndpointParams,
-			);
+			$body = $this->oidcService->requestToken($oidcProvider, $discovery, $tokenEndpointParams);
 			$this->logger->debug('[TokenService] Token exchange request params', [
 				'client_id' => $oidcProvider->getClientId(),
 				'grant_type' => 'urn:ietf:params:oauth:grant-type:token-exchange',
