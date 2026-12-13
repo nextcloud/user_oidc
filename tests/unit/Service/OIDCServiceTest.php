@@ -10,7 +10,9 @@ declare(strict_types=1);
 use OCA\UserOIDC\Db\Provider;
 use OCA\UserOIDC\Helper\HttpClientHelper;
 use OCA\UserOIDC\Service\DiscoveryService;
+use OCA\UserOIDC\Service\JwkService;
 use OCA\UserOIDC\Service\OIDCService;
+use OCA\UserOIDC\Service\ProviderService;
 use OCA\UserOIDC\Vendor\Firebase\JWT\JWT;
 use OCA\UserOIDC\Vendor\Firebase\JWT\Key;
 use OCP\Security\ICrypto;
@@ -35,6 +37,8 @@ class OIDCServiceTest extends TestCase {
 			$this->createMock(LoggerInterface::class),
 			$this->clientHelper,
 			$this->createMock(ICrypto::class),
+			$this->createStub(ProviderService::class),
+			$this->createStub(JwkService::class),
 		);
 
 		$this->discoveryService->method('obtainDiscovery')
