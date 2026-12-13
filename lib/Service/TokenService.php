@@ -14,6 +14,7 @@ use OC\Authentication\Token\IProvider;
 use OCA\UserOIDC\AppInfo\Application;
 use OCA\UserOIDC\Db\ProviderMapper;
 use OCA\UserOIDC\Event\UserObtainedTokenEvent;
+use OCA\UserOIDC\Exception\ClientSecretDecryptionFailedException;
 use OCA\UserOIDC\Exception\TokenExchangeFailedException;
 use OCA\UserOIDC\Helper\HttpClientHelper;
 use OCA\UserOIDC\Model\Token;
@@ -71,6 +72,14 @@ class TokenService {
 		private ILockingProvider $lockingProvider,
 		private ITimeFactory $timeFactory,
 	) {
+	}
+
+	private function decryptClientSecret(string $secret): string {
+		try {
+			return $secret === '' ? '' : $this->crypto->decrypt($secret);
+		} catch (\Exception $e) {
+			throw new ClientSecretDecryptionFailedException('Failed to decrypt OIDC client secret', 0, $e);
+		}
 	}
 
 	public function storeToken(array $tokenData): Token {
@@ -255,15 +264,7 @@ class TokenService {
 			$oidcProvider = $this->providerMapper->getProvider($token->getProviderId());
 			$discovery = $this->discoveryService->obtainDiscovery($oidcProvider);
 
-			$clientSecret = $oidcProvider->getClientSecret();
-			if ($clientSecret !== '') {
-				try {
-					$clientSecret = $this->crypto->decrypt($clientSecret);
-				} catch (\Exception $e) {
-					$this->logger->error('[TokenService] Failed to decrypt oidc client secret');
-				}
-			}
-
+			$clientSecret = $this->decryptClientSecret($oidcProvider->getClientSecret());
 			$this->logger->debug('[TokenService] Refreshing the token: ' . $discovery['token_endpoint']);
 			$body = $this->clientService->post(
 				$discovery['token_endpoint'],
@@ -351,14 +352,7 @@ class TokenService {
 		}
 
 		try {
-			$clientSecret = $oidcProvider->getClientSecret();
-			if ($clientSecret !== '') {
-				try {
-					$clientSecret = $this->crypto->decrypt($clientSecret);
-				} catch (\Exception $e) {
-					$this->logger->error('[TokenService] Token Exchange: Failed to decrypt oidc client secret');
-				}
-			}
+			$clientSecret = $this->decryptClientSecret($oidcProvider->getClientSecret());
 			$this->logger->debug('[TokenService] Exchanging the token: ' . $discovery['token_endpoint']);
 			$tokenEndpointParams = [
 				'client_id' => $oidcProvider->getClientId(),
