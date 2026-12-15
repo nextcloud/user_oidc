@@ -150,11 +150,11 @@ class UpsertProvider extends Base {
 		],
 		'group-whitelist-regex' => [
 			'shortcut' => null, 'mode' => InputOption::VALUE_REQUIRED, 'setting_key' => ProviderService::SETTING_GROUP_WHITELIST_REGEX,
-			'description' => 'Group whitelist regex',
+			'description' => 'Group allowlist regex',
 		],
 		'group-restrict-login-to-whitelist' => [
 			'shortcut' => null, 'mode' => InputOption::VALUE_REQUIRED, 'setting_key' => ProviderService::SETTING_RESTRICT_LOGIN_TO_GROUPS,
-			'description' => 'Restrict login for users that are not in any whitelisted groups. 1 to enable, 0 to disable (default)',
+			'description' => 'Restrict login for users that are not in any allowed group. 1 to enable, 0 to disable (default)',
 		],
 		'group-forbid-login-without-group' => [
 			'shortcut' => null, 'mode' => InputOption::VALUE_REQUIRED, 'setting_key' => ProviderService::SETTING_FORBID_LOGIN_WITHOUT_GROUP,

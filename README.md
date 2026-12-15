@@ -480,8 +480,8 @@ This requires the OIDC Identity Provider app >= v1.4.0 . Access tokens and JWT t
 
 You can configure each provider:
 * Toggle group provisioning (creates nonexisting groups on login)
-* Set the group whitelist regular expression (nonmatching groups will be kept untouched)
-* Toggle login restriction to people who don't belong to any whitelisted group
+* Set the group allowlist regular expression (nonmatching groups will be kept untouched)
+* Toggle login restriction to people who don't belong to any allowed group
 
 This can be done in the graphical settings, in the "OpenID Connect" admin settings section or with the occ command to create/update providers:
 
