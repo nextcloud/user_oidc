@@ -92,7 +92,6 @@
     "Headline mapping" : "Ramani ya vichwa vya habari",
     "Authentication and Access Control Settings" : "Mipangilio ya Uthibitishaji na Udhibiti wa Ufikiaji",
     "Use unique user ID" : "Tumia kitambulisho cha kipekee cha mtumiaji",
-    "By default every user will get a unique user ID that is a hashed value of the provider and user ID. This can be turned off but uniqueness of users accross multiple user backends and providers is no longer preserved then." : "Kwa chaguo-msingi kila mtumiaji atapata kitambulisho cha kipekee cha mtumiaji ambacho ni thamani ya haraka ya kitambulisho cha mtoa huduma na mtumiaji. Hii inaweza kuzimwa lakini upekee wa watumiaji katika sehemu nyingi za nyuma za watumiaji na watoa huduma hauhifadhiwi tena wakati huo.",
     "Use provider identifier as prefix for IDs" : "Tumia kitambulisho cha mtoa huduma kama kiambishi awali kwa vitambulisho",
     "To keep IDs in plain text, but also preserve uniqueness of them across multiple providers, a prefix with the providers name is added." : "Ili kuweka vitambulisho katika maandishi wazi, lakini pia kuhifadhi kipekee kati ya watoa huduma wengi, kiambishi awali chenye jina la watoa huduma huongezwa.",
     "Use group provisioning." : "Tumia utoaji wa kikundi.",

@@ -91,7 +91,6 @@ OC.L10N.register(
     "Headline mapping" : "Мапування заголовків",
     "Authentication and Access Control Settings" : "Налаштування автентифікації та контролю доступу",
     "Use unique user ID" : "Використовуйте унікальний ідентифікатор користувача",
-    "By default every user will get a unique user ID that is a hashed value of the provider and user ID. This can be turned off but uniqueness of users accross multiple user backends and providers is no longer preserved then." : "За замовчуванням кожен користувач отримує унікальний ідентифікатор користувача, який є хешованим значенням провайдера та ідентифікатора користувача. Цю функцію можна вимкнути, але в такому разі унікальність користувачів у різних бекендах та провайдерах більше не зберігатиметься.",
     "Use provider identifier as prefix for IDs" : "Використовуйте ідентифікатор постачальника як префікс для ідентифікаторів",
     "To keep IDs in plain text, but also preserve uniqueness of them across multiple providers, a prefix with the providers name is added." : "Щоб зберегти ідентифікатори у вигляді простого тексту, а також зберегти їх унікальність для різних постачальників, додається префікс з назвою постачальника.",
     "Use group provisioning." : "Використовуйте групові налаштування.",

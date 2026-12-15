@@ -86,7 +86,6 @@
     "Headline mapping" : "헤드라인 매핑",
     "Authentication and Access Control Settings" : "인증과 접근 제어 설정",
     "Use unique user ID" : "고유 사용자 ID 사용",
-    "By default every user will get a unique user ID that is a hashed value of the provider and user ID. This can be turned off but uniqueness of users accross multiple user backends and providers is no longer preserved then." : "기본적으로 모든 사용자는 제공자와 사용자 ID의 해쉬값인 고유 사용자 ID를 얻게됩니다. 이 기능을 끌 수 있지만 다중 사용자 백엔드와 제공자에 대한 사용자의 고유성이 더 이상 보존되지 않습니다.",
     "Use provider identifier as prefix for IDs" : "제공자 식별자를 ID에 대한 접두사로 사용",
     "To keep IDs in plain text, but also preserve uniqueness of them across multiple providers, a prefix with the providers name is added." : "다중 제공자에 걸쳐 고유성을 보존하면서 ID를 평문으로 유지하기위해 제공자 이름이 접두사로 추가됩니다.",
     "Use group provisioning." : "그룹 프로비저닝 사용",

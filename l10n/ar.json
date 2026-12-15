@@ -93,7 +93,6 @@
     "Headline mapping" : "ربط الترويسة",
     "Authentication and Access Control Settings" : "إعدادات تصديق الهُوِيَّة والتخويل",
     "Use unique user ID" : "استعمِل مُعرِّف ID فريد لايتكرر للمستخدِم",
-    "By default every user will get a unique user ID that is a hashed value of the provider and user ID. This can be turned off but uniqueness of users accross multiple user backends and providers is no longer preserved then." : "افتراضيًا، سيحصل كل مستخدِم على مُعرِّف مستخدم فريد، وهو قيمة مُختَرَلة hashed للمزود ومُعرِّف المستخدِم. يمكن إيقاف هذه الميزة، ولكن عندها لن يمكن الحفاظ على تَفرُّد المستخدمين عبر واجهات المستخدم الخلفية المتعددة أو لعدة مزودين.",
     "Use provider identifier as prefix for IDs" : "استعمِل مُعرِّف المُزوِّد كبادئة لكل المُعرِّفات",
     "To keep IDs in plain text, but also preserve uniqueness of them across multiple providers, a prefix with the providers name is added." : "للاحتفاظ بالمعرفات في شكل نصي صريح مع الحفاظ على فرادتها عبر عدة مزودين، يتم إضافة بادئة تمثل اسم المزود قبل كل واحد من تلك المُعرِّفات.",
     "Use group provisioning." : "إستَعمِل تجهيز المجموعة.",

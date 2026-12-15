@@ -94,7 +94,6 @@ OC.L10N.register(
     "Headline mapping" : "Αντιστοίχιση επικεφαλίδας",
     "Authentication and Access Control Settings" : "Ρυθμίσεις Πιστοποίησης και Ελέγχου Πρόσβασης",
     "Use unique user ID" : "Χρήση μοναδικής ταυτότητας χρήστη",
-    "By default every user will get a unique user ID that is a hashed value of the provider and user ID. This can be turned off but uniqueness of users accross multiple user backends and providers is no longer preserved then." : "Από προεπιλογή, κάθε χρήστης θα λαμβάνει μια μοναδική ταυτότητα χρήστη που είναι μια τιμή κατατεμαχισμού του παρόχου και της ταυτότητας χρήστη. Αυτό μπορεί να απενεργοποιηθεί, αλλά η μοναδικότητα των χρηστών σε πολλαπλά συστήματα χρηστών και παρόχους δεν διατηρείται πλέον τότε.",
     "Use provider identifier as prefix for IDs" : "Χρήση ταυτότητας παρόχου ως πρόθεμα για ταυτότητες",
     "To keep IDs in plain text, but also preserve uniqueness of them across multiple providers, a prefix with the providers name is added." : "Για να διατηρηθούν οι ταυτότητες σε απλό κείμενο, αλλά και να διατηρηθεί η μοναδικότητά τους σε πολλαπλούς παρόχους, προστίθεται ένα πρόθεμα με το όνομα του παρόχου.",
     "Use group provisioning." : "Χρήση παροχής ομάδων.",

@@ -92,7 +92,6 @@
     "Headline mapping" : "Мапирање наслова",
     "Authentication and Access Control Settings" : "Подешавања контроле приступа и потврде идентитета",
     "Use unique user ID" : "Користи јединствени ID корисника",
-    "By default every user will get a unique user ID that is a hashed value of the provider and user ID. This can be turned off but uniqueness of users accross multiple user backends and providers is no longer preserved then." : "Подразумевано ће сваки корисник добити јединствени ID корисника који представља хеширану вредност пружаоца услуге и ID корисника. Ово може да се искључи, али онда се више не очувава јединственост корисника по различитим корисничким позадинским механизмима и  пружаоцима услуге.",
     "Use provider identifier as prefix for IDs" : "Користи идентификатор пружаоца услуге као префикс за ID",
     "To keep IDs in plain text, but also preserve uniqueness of them across multiple providers, a prefix with the providers name is added." : "Да би ID остао у чистом тексту, али да се ипак очува њихова јединственост по различитим пружаоцима услуге, додаје се префикс са именом пружаоца услуге.",
     "Use group provisioning." : "Користи достављање групе.",

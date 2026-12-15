@@ -96,7 +96,6 @@ OC.L10N.register(
     "Headline mapping" : "ماۋزۇنى خەرىتىلەش",
     "Authentication and Access Control Settings" : "كىملىك بەلگىلەش ھەمدە كىرىشنى باشقۇرۇش تەڭشىكى",
     "Use unique user ID" : "ئۆزگىچە ئىشلەتكۈچى ID نى ئىشلەت",
-    "By default every user will get a unique user ID that is a hashed value of the provider and user ID. This can be turned off but uniqueness of users accross multiple user backends and providers is no longer preserved then." : "سۈكۈتتىكى ھالەتتە ھەر بىر ئىشلەتكۈچى تەمىنلىگۈچى ۋە ئىشلەتكۈچى كىملىكىنىڭ ھەشلەنگەن قىممىتى بولغان بىردىنبىر ئىشلەتكۈچى كىملىكىگە ئېرىشىدۇ. بۇنى ئېتىۋېتىشكە بولىدۇ، ئەمما كۆپ ئىشلەتكۈچى ئارقا ئۇچى ۋە تەمىنلىگۈچىلەردىكى ئىشلەتكۈچىلەرنىڭ بىردىنبىرلىكى ساقلىنىپ قالمايدۇ.",
     "Use provider identifier as prefix for IDs" : "تەمىنلىگۈچى بەلگىلىگۈچىنى ID دىكى ئالدى قۇشۇمچە سۈپىتىدە ئىشلەت",
     "To keep IDs in plain text, but also preserve uniqueness of them across multiple providers, a prefix with the providers name is added." : "كىملىكلەرنى ئاددىي تېكىست شەكلىدە ساقلاش، شۇنداقلا ئۇلارنىڭ كۆپ خىل تەمىنلىگۈچىلەر ئارىسىدا بىردىنبىرلىكىنى ساقلاش ئۈچۈن، تەمىنلىگۈچىنىڭ ئىسمى بىلەن قوشۇمچە قوشۇلىدۇ.",
     "Use group provisioning." : "گۇرۇپپا تەمىنلەشنى ئىشلەت.",

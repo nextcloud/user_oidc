@@ -92,7 +92,6 @@
     "Headline mapping" : "Mapeado de título",
     "Authentication and Access Control Settings" : "Ajustes de autenticación y de control de acceso",
     "Use unique user ID" : "ID de usuario único",
-    "By default every user will get a unique user ID that is a hashed value of the provider and user ID. This can be turned off but uniqueness of users accross multiple user backends and providers is no longer preserved then." : "Por defecto, cada usuario obtendrá un ID de usuario único que es un valor en hash del proveedor y el ID de usuario. Esto puede deshabilitarse, pero la unicidad de los usuarios entre varios backends de usuarios y proveedores no se conservará.",
     "Use provider identifier as prefix for IDs" : "Utilizar el identificador del proveedor como un prefijo para los IDs",
     "To keep IDs in plain text, but also preserve uniqueness of them across multiple providers, a prefix with the providers name is added." : "Para mantener los IDs en texto plano, pero también para preservar la unicidad de los mismos entre varios proveedores, un prefijo con los nombres de proveedores es añadido.",
     "Use group provisioning." : "Utilizar aprovisionamiento de grupos.",

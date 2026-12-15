@@ -41,7 +41,6 @@ OC.L10N.register(
     "Attribute mapping" : "属性マッピング",
     "Authentication and Access Control Settings" : "認証とアクセス制御の設定",
     "Use unique user ID" : "固有のユーザーIDを使用する",
-    "By default every user will get a unique user ID that is a hashed value of the provider and user ID. This can be turned off but uniqueness of users accross multiple user backends and providers is no longer preserved then." : "デフォルトでは、すべてのユーザーにはプロバイダーとユーザーIDのハッシュ値である一意のユーザーIDが付与されます。この設定は無効にできますが、その場合、複数のユーザーバックエンドとプロバイダー間でのユーザーの一意性は保持されなくなります。",
     "Keep in mind that disabling \"Unique user IDs\" means that this provider can produce user IDs that are identical to user IDs from other providers (and from other user backends if you are in non-auto-provisioning mode). This means this provider can be potentially used to authenticate as users from other providers/backends. This might be what you want to achieve. In any case, please make sure you trust this provider." : "「一意のユーザーID」を無効にすると、このプロバイダーが他のプロバイダー（および自動プロビジョニングモード以外を使用している場合は他のユーザーバックエンド）のユーザーIDと同一のユーザーIDを生成できるようになることに注意してください。つまり、このプロバイダーは他のプロバイダー／バックエンドのユーザーとして認証される可能性があります。これが目的の実現方法かもしれません。いずれにせよ、このプロバイダーが信頼できることを確認してください。",
     "Use provider identifier as prefix for IDs" : "IDのプレフィックスとしてプロバイダー識別子を使用する",
     "To keep IDs in plain text, but also preserve uniqueness of them across multiple providers, a prefix with the providers name is added." : "ID をプレーンテキストで保持しながら、複数のプロバイダー間での ID の一意性を維持するために、プロバイダー名のプレフィックスが追加されます。",
