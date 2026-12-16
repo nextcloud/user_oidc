@@ -319,21 +319,21 @@
 			{{ t('user_oidc', 'This will create and update the users groups depending on the groups claim in the ID token. The Format of the groups claim value should be {sample1}, {sample2} or {sample3}', { sample1: '[{gid: "1", displayName: "group1"}, …]', sample2: '["group1", "group2", …]', sample3: '"group1,group2"' }, undefined, { escape: false }) }}
 		</p>
 		<p>
-			<label for="group-whitelist-regex">{{ t('user_oidc', 'Group whitelist regex') }}</label>
+			<label for="group-whitelist-regex">{{ t('user_oidc', 'Group allowlist regex') }}</label>
 			<input id="group-whitelist-regex"
 				v-model="localProvider.settings.groupWhitelistRegex"
 				type="text">
 		</p>
 		<p class="settings-hint">
-			{{ t('user_oidc', 'Only groups matching the whitelist regex will be created, updated and deleted by the group claim. For example: {regex} allows all groups which ID starts with {substr}', { regex: '/^blue/', substr: 'blue' }) }}
+			{{ t('user_oidc', 'Only groups matching the allowlist regex will be created, updated and deleted by the group claim. For example: {regex} allows all groups whose ID starts with {substr}', { regex: '/^blue/', substr: 'blue' }) }}
 		</p>
 		<NcCheckboxRadioSwitch
 			v-model="localProvider.settings.restrictLoginToGroups"
 			wrapper-element="div">
-			{{ t('user_oidc', 'Restrict login for users that are not in any whitelisted group') }}
+			{{ t('user_oidc', 'Restrict login for users that are not in any allowed group') }}
 		</NcCheckboxRadioSwitch>
 		<p class="settings-hint">
-			{{ t('user_oidc', 'Users that are not part of any whitelisted group are not created and can not login') }}
+			{{ t('user_oidc', 'Users that are not part of any allowed group are not created and cannot log in') }}
 		</p>
 		<NcCheckboxRadioSwitch
 			v-model="localProvider.settings.forbidLoginWithoutGroup"
