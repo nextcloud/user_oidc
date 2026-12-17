@@ -5,6 +5,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+use OCA\UserOIDC\AppInfo\Application;
 use OCA\UserOIDC\Db\ProviderMapper;
 use OCA\UserOIDC\Db\User;
 use OCA\UserOIDC\Db\UserMapper;
@@ -320,6 +321,41 @@ class ProvisioningServiceTest extends TestCase {
 				'twitter' => 'invalid@twitter'
 			]
 		);
+	}
+
+	public function testProvisionUserUpdatesDisplayNameOfExistingOidcUserWithoutCreatingAMapping(): void {
+		$userId = 'alice';
+		$newDisplayName = 'Alice Liddell';
+
+		$this->providerService
+			->method('getSetting')
+			->willReturnCallback(fn (int $providerId, string $key, string $default = ''): string => $default);
+
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn($userId);
+		$user->method('getDisplayName')->willReturn('Alice');
+		$user->method('getBackendClassName')->willReturn(Application::APP_ID);
+		$user->expects(self::once())
+			->method('setDisplayName')
+			->with($newDisplayName);
+
+		$backendUser = new User();
+		$backendUser->setUserId($userId);
+		$backendUser->setDisplayName('Alice');
+
+		$this->userMapper->expects(self::never())->method('getOrCreate');
+		$this->userMapper->expects(self::once())
+			->method('getUser')
+			->with($userId)
+			->willReturn($backendUser);
+		$this->userMapper->expects(self::once())
+			->method('update')
+			->with($backendUser)
+			->willReturnArgument(0);
+
+		$this->provisioningService->provisionUser($userId, 312, (object)['name' => $newDisplayName], $user);
+
+		self::assertSame($newDisplayName, $backendUser->getDisplayName());
 	}
 
 	public static function dataGetClaimValues(): array {

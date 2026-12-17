@@ -13,8 +13,10 @@ use OCP\AppFramework\Db\IMapperException;
 use OCP\AppFramework\Db\QBMapper;
 use OCP\Cache\CappedMemoryCache;
 use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\HintException;
 use OCP\IConfig;
 use OCP\IDBConnection;
+use OCP\Support\Subscription\IAssertion;
 
 /**
  * @extends QBMapper<User>
@@ -27,6 +29,7 @@ class UserMapper extends QBMapper {
 		IDBConnection $db,
 		private LocalIdService $idService,
 		private IConfig $config,
+		private IAssertion $assertion,
 	) {
 		parent::__construct($db, 'user_oidc', User::class);
 		$this->userCache = new CappedMemoryCache();
@@ -173,6 +176,7 @@ class UserMapper extends QBMapper {
 	/**
 	 * @param non-empty-string $sub
 	 * @param-out bool $created whether a new user was inserted
+	 * @throws HintException When creating a new user is not allowed
 	 */
 	public function getOrCreate(int $providerId, string $sub, bool $id4me = false, ?bool &$created = null): User {
 		$created = false;
@@ -215,6 +219,8 @@ class UserMapper extends QBMapper {
 		} catch (IMapperException $e) {
 			// just ignore and continue
 		}
+
+		$this->assertion->createUserIsLegit();
 
 		$user = new User();
 		$user->setUserId($userId);
