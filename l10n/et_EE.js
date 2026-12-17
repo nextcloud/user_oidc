@@ -79,7 +79,6 @@ OC.L10N.register(
     "X (formerly Twitter) mapping" : "X-i (varasemalt Twitter) vastendus",
     "Fediverse/Nickname mapping" : "Födiversumi kasutajanimede vastendamine",
     "Use unique user ID" : "Kasuta unikaalset kasutajatunnust",
-    "Group whitelist regex" : "Lubatud gruppide regulaaravaldis",
     "Back to %s" : "Tagasi siia: %s",
     "Domain" : "Domeen",
     "your.domain" : "sinu.domeen"
