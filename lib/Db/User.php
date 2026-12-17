@@ -8,45 +8,48 @@ declare(strict_types=1);
 
 namespace OCA\UserOIDC\Db;
 
-use OCP\AppFramework\Db\Entity;
-use OCP\DB\Types;
+use NCU\User\Directory\IDirectoryEntry;
 
 /**
- * @method \string getUserId()
- * @method \void setUserId(string $userId)
- * @method \string getDisplayName()
- * @method \void setDisplayName(string $displayName)
- * @method \int|null getProviderId()
- * @method \void setProviderId(?int $providerId)
- * @method \string|null getSub()
- * @method \void setSub(?string $sub)
+ * A user of this backend, stored in the server's user directory, or the
+ * account of another backend owning the user id this backend would use
  */
-class User extends Entity {
-
-	/** @var string */
-	protected $userId;
-
-	/** @var string */
-	protected $displayName;
+class User {
+	private string $displayName;
 
 	/**
-	 * The provider this user was provisioned from, kept alongside the
-	 * (possibly hashed) userId so the same person can be recognized again
-	 * independently of the user_id-generation setting.
-	 * @var int|null
+	 * @param ?IDirectoryEntry $entry null when another backend owns the user
 	 */
-	protected $providerId;
+	public function __construct(
+		private string $userId,
+		private ?IDirectoryEntry $entry,
+	) {
+		$this->displayName = $entry?->getDisplayName() ?? '';
+	}
+
+	public static function fromEntry(IDirectoryEntry $entry): self {
+		return new self($entry->getLegacyUid(), $entry);
+	}
 
 	/**
-	 * The OIDC subject claim this user was provisioned from. See $providerId.
-	 * @var string|null
+	 * The directory entry of this backend's user, or null when another backend owns the user
 	 */
-	protected $sub;
+	public function getEntry(): ?IDirectoryEntry {
+		return $this->entry;
+	}
 
-	public function __construct() {
-		$this->addType('userId', Types::STRING);
-		$this->addType('displayName', Types::STRING);
-		$this->addType('providerId', Types::INTEGER);
-		$this->addType('sub', Types::STRING);
+	public function getUserId(): string {
+		return $this->userId;
+	}
+
+	public function getDisplayName(): string {
+		return $this->displayName;
+	}
+
+	/**
+	 * Only stored once passed to {@see UserMapper::update()}
+	 */
+	public function setDisplayName(string $displayName): void {
+		$this->displayName = $displayName;
 	}
 }
