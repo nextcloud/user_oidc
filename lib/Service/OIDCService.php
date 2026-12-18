@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\UserOIDC\Service;
 
 use OCA\UserOIDC\Db\Provider;
+use OCA\UserOIDC\Exception\ClientSecretDecryptionFailedException;
 use OCA\UserOIDC\Helper\HttpClientHelper;
 use OCA\UserOIDC\Vendor\Firebase\JWT\JWT;
 use OCP\Security\ICrypto;
@@ -23,7 +24,43 @@ class OIDCService {
 		private LoggerInterface $logger,
 		private HttpClientHelper $clientService,
 		private ICrypto $crypto,
+		private ProviderService $providerService,
+		private JwkService $jwkService,
 	) {
+	}
+
+	/**
+	 * Send grant-specific parameters and return the raw token endpoint response.
+	 *
+	 * @throws ClientSecretDecryptionFailedException
+	 */
+	public function requestToken(Provider $provider, array $discovery, array $parameters): string {
+		$headers = [];
+		if ($this->providerService->usesPrivateKeyJwt($provider->getId())) {
+			$parameters['client_id'] = $provider->getClientId();
+			$parameters['client_assertion_type'] = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer';
+			$parameters['client_assertion'] = $this->jwkService->generateClientAssertion($provider, $discovery['issuer'], $parameters['code'] ?? null);
+		} else {
+			try {
+				$secret = $this->crypto->decrypt($provider->getClientSecret());
+			} catch (\Exception $e) {
+				throw new ClientSecretDecryptionFailedException('Failed to decrypt OIDC client secret', 0, $e);
+			}
+
+			if ($this->discoveryService->getTokenEndpointAuthMethod($discovery) === 'client_secret_basic') {
+				// RFC 6749 section 2.3.1: form-encode credentials before base64 encoding.
+				$headers = [
+					'Authorization' => 'Basic ' . base64_encode(urlencode($provider->getClientId()) . ':' . urlencode($secret)),
+					'Content-Type' => 'application/x-www-form-urlencoded',
+				];
+			} else {
+				// The only other method returned by discovery is client_secret_post.
+				$parameters['client_id'] = $provider->getClientId();
+				$parameters['client_secret'] = $secret;
+			}
+		}
+
+		return $this->clientService->post($discovery['token_endpoint'], $parameters, $headers);
 	}
 
 	public function userinfo(Provider $provider, string $accessToken): array {
