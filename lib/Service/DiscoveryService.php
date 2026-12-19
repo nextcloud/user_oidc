@@ -11,6 +11,7 @@ namespace OCA\UserOIDC\Service;
 
 use OCA\UserOIDC\Db\Provider;
 use OCA\UserOIDC\Helper\HttpClientHelper;
+use OCA\UserOIDC\Helper\MlDsa;
 use OCA\UserOIDC\Vendor\Firebase\JWT\JWK;
 use OCA\UserOIDC\Vendor\Firebase\JWT\JWT;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -35,7 +36,8 @@ class DiscoveryService {
 		'ES384' => 'EC',
 		'ES512' => 'EC',
 		// Map EdDSA to OKP per RFC 8037 (Ed25519)
-		'EdDSA' => 'OKP'
+		'EdDSA' => 'OKP',
+		MlDsa::ALG => MlDsa::KTY,
 	];
 
 	private ICache $cache;
@@ -94,7 +96,10 @@ class DiscoveryService {
 
 		$fixedJwks = $this->fixJwksAlg($rawJwks, $tokenToDecode);
 		$this->logger->debug('[obtainJWK] fixed jwks', ['fixed_jwks' => $fixedJwks]);
-		$jwks = JWK::parseKeySet($fixedJwks, 'RS256');
+		// fixJwksAlg() only keeps the keys of the token's key type
+		$jwks = ($fixedJwks['keys'][0]['kty'] ?? null) === MlDsa::KTY
+			? MlDsa::parseKeySet($fixedJwks)
+			: JWK::parseKeySet($fixedJwks, 'RS256');
 		$this->logger->debug('Parsed the jwks');
 		return $jwks;
 	}
@@ -158,6 +163,7 @@ class DiscoveryService {
 	 *  - RSA keys have a modulus of at least 2048 bits.
 	 *  - EC keys use one of the allowed curves: P-256, P-384, P-521.
 	 *  - OKP (EdDSA) keys use the Ed25519 curve.
+	 *  - AKP keys are ML-DSA-65 keys, which have a fixed size (checked by MlDsa::parseKeySet()).
 	 *
 	 * @param array $key The key data as an associative array (JWK format).
 	 * @param string $alg The algorithm intended to be used with this key (e.g., 'RS256', 'ES256').
@@ -195,6 +201,9 @@ class DiscoveryService {
 				}
 				break;
 
+			case MlDsa::KTY:
+				break;
+
 			default:
 				throw new \RuntimeException('Unsupported key type: ' . $kty);
 		}
@@ -227,8 +236,10 @@ class DiscoveryService {
 		// Filter out keys with incompatible key types to prevent
 		// Firebase JWT from failing on unsupported curves (e.g. P-521, Ed448).
 		// See https://github.com/firebase/php-jwt/issues/561
-		$jwks['keys'] = array_values(array_filter($jwks['keys'], function ($key) use ($expectedKty) {
-			return ($key['kty'] ?? null) === $expectedKty;
+		// AKP keys must also name the token's algorithm, their "alg" is mandatory (RFC 9964).
+		$jwks['keys'] = array_values(array_filter($jwks['keys'], function ($key) use ($expectedKty, $alg) {
+			return ($key['kty'] ?? null) === $expectedKty
+				&& ($expectedKty !== MlDsa::KTY || ($key['alg'] ?? null) === $alg);
 		}));
 		$keys = $jwks['keys'];
 
