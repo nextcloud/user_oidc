@@ -109,6 +109,7 @@ OC.L10N.register(
     "Use provider identifier as prefix for IDs" : "使用提供者標識符作為 ID 的前綴",
     "To keep IDs in plain text, but also preserve uniqueness of them across multiple providers, a prefix with the providers name is added." : "為了保持 ID 的明文，同時在多個提供者之間保持唯一性，將添加提供者名稱的前綴。",
     "Use group provisioning." : "使用群組配置。",
+    "Group allowlist regex" : "群組白名單正則表達式",
     "Forbid login to users without at least one group" : "禁止不屬於任何群組的用戶登入",
     "When enabled, users must belong to at least one group provided by the OIDC group claim in order to log in." : "啟用後，用戶必須屬於 OIDC 群組宣告所提供的至少一個群組，才能登入。",
     "Check Bearer token on API and WebDAV requests" : "檢查 API 和 WebDAV 請求中的 Bearer 權杖",
