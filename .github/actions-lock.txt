@@ -13,4 +13,4 @@ c0309c46b2599b0b071961a28fa3e3e8 pr-feedback.yml
 b80caa55ba1b5c2e290781536246b098 sync-workflow-templates.yml
 7ee5846bbd5ef66c0a119d1f56bcd7fc update-nextcloud-ocp-approve-merge.yml
 3b926d34635c4641a7f4e0af584f5c4a update-nextcloud-ocp.yml
-09afbe83ba75ae9929eccb6e3b45d1a8 npm-build.yml
+24eeefce30ee7ccc4c1b14c41b8adbeb npm-build.yml
