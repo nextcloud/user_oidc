@@ -71,10 +71,12 @@ class Test extends \Test\TestCase {
 		$doc = new DOMDocument();
 		$doc->loadHtml($response->getBody()->getContents());
 		$selector = new DOMXpath($doc);
-		$input = $selector->query('//input[@id="initial-state-core-alternativeLogins"]')->item(0);
 		libxml_clear_errors();
-		self::assertNotNull($input, 'Could not find the core-alternativeLogins initial state on the login page');
-		$alternativeLogins = json_decode(base64_decode($input->getAttribute('value')), true);
+		$initialStates = json_decode($selector->evaluate('string(//script[@id="initial-state"])'), true);
+		// nc < 36 renders one base64 encoded input per initial state
+		$legacyState = base64_decode($selector->evaluate('string(//input[@id="initial-state-core-alternativeLogins"]/@value)'));
+		$alternativeLogins = $initialStates['core']['alternativeLogins'] ?? json_decode($legacyState, true);
+		self::assertNotNull($alternativeLogins, 'Could not find the core-alternativeLogins initial state on the login page');
 
 		self::assertCount(1, $alternativeLogins);
 		$alternativeLogin = $alternativeLogins[0];
