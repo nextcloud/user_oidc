@@ -60,6 +60,7 @@ use OCP\IL10N;
 use OCP\IRequest;
 use OCP\ISession;
 use OCP\IURLGenerator;
+use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Security\ICrypto;
@@ -723,6 +724,22 @@ class LoginController extends BaseOidcController {
 		}
 
 		$existingUser = $this->userManager->get($userId);
+		if ($existingUser === null && filter_var($userId, FILTER_VALIDATE_EMAIL) !== false) {
+			// The Database backend no longer falls back to an email lookup in
+			// userExists() (35.0.4+): a user id that is an email still resolves to
+			// an existing account the way it did before. Only accounts from other
+			// backends are eligible; provider identities go through the user mapper
+			// in provisionUser(). An ambiguous match is refused rather than guessed.
+			$usersByEmail = array_filter(
+				$this->userManager->getByEmail($userId),
+				static fn (IUser $user): bool => $user->getBackendClassName() !== Application::APP_ID,
+			);
+			if (count($usersByEmail) === 1) {
+				$existingUser = reset($usersByEmail);
+			} elseif (count($usersByEmail) > 1) {
+				$this->logger->info('Multiple accounts share the mapped email {userId}, refusing to pick one for the OIDC login', ['userId' => $userId]);
+			}
+		}
 		if ($existingUser !== null && $this->ldapService->isLdapDeletedUser($existingUser)) {
 			$existingUser = null;
 		}
