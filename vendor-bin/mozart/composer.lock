@@ -8,21 +8,21 @@
     "packages": [
         {
             "name": "coenjacobs/mozart",
-            "version": "1.2.3",
+            "version": "1.2.4",
             "source": {
                 "type": "git",
                 "url": "https://github.com/coenjacobs/mozart.git",
-                "reference": "5e20f299238c54d39f619a46dc2e063af526cbc8"
+                "reference": "542e4de4ce2e7bca0aed63c4a2a1e2f0ccbaf3cd"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/coenjacobs/mozart/zipball/5e20f299238c54d39f619a46dc2e063af526cbc8",
-                "reference": "5e20f299238c54d39f619a46dc2e063af526cbc8",
+                "url": "https://api.github.com/repos/coenjacobs/mozart/zipball/542e4de4ce2e7bca0aed63c4a2a1e2f0ccbaf3cd",
+                "reference": "542e4de4ce2e7bca0aed63c4a2a1e2f0ccbaf3cd",
                 "shasum": ""
             },
             "require": {
                 "composer/class-map-generator": "^1.7",
-                "league/flysystem": "^3.0",
+                "league/flysystem": "^3.35.3",
                 "league/flysystem-local": "^3.0",
                 "netresearch/jsonmapper": "^4.4 || ^5.0",
                 "nikic/php-parser": "^5.0",
@@ -63,7 +63,7 @@
             "description": "Composes all dependencies as a package inside a WordPress plugin",
             "support": {
                 "issues": "https://github.com/coenjacobs/mozart/issues",
-                "source": "https://github.com/coenjacobs/mozart/tree/1.2.3"
+                "source": "https://github.com/coenjacobs/mozart/tree/1.2.4"
             },
             "funding": [
                 {
@@ -71,7 +71,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-05-01T10:47:09+00:00"
+            "time": "2026-12-16T11:51:57+00:00"
         },
         {
             "name": "composer/class-map-generator",
