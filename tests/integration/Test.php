@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 use GuzzleHttp\Client;
 use GuzzleHttp\Cookie\CookieJar;
+use GuzzleHttp\Cookie\SetCookie;
 use GuzzleHttp\RedirectMiddleware;
 use OCA\UserOIDC\Db\ProviderMapper;
 use OCA\UserOIDC\Service\ProviderService;
@@ -91,7 +92,13 @@ class Test extends \Test\TestCase {
 	}
 
 	private function newClient() {
-		$cookieJar = new CookieJar();
+		// Keycloak marks its cookies as secure on localhost, but Guzzle doesn't send secure cookies over HTTP
+		$cookieJar = new class extends CookieJar {
+			public function setCookie(SetCookie $cookie): bool {
+				$cookie->setSecure(false);
+				return parent::setCookie($cookie);
+			}
+		};
 		$this->client = new Client(['allow_redirects' => ['track_redirects' => true], 'cookies' => $cookieJar]);
 		return $this->client;
 	}
