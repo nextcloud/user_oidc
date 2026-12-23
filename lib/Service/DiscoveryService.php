@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\UserOIDC\Service;
 
 use OCA\UserOIDC\Db\Provider;
+use OCA\UserOIDC\Exception\NoMatchingKeyException;
 use OCA\UserOIDC\Helper\HttpClientHelper;
 use OCA\UserOIDC\Vendor\Firebase\JWT\JWK;
 use OCA\UserOIDC\Vendor\Firebase\JWT\JWT;
@@ -86,10 +87,13 @@ class DiscoveryService {
 			$responseBody = $this->clientService->get($discovery['jwks_uri']);
 			$rawJwks = json_decode($responseBody, true);
 			$this->logger->debug('[obtainJWK] getting fresh jwks', ['jwks' => $rawJwks]);
-			// cache jwks
-			$this->providerService->setSetting($provider->getId(), ProviderService::SETTING_JWKS_CACHE, $responseBody);
-			$this->logger->debug('[obtainJWK] setting cache', ['jwks_cache' => $responseBody]);
-			$this->providerService->setSetting($provider->getId(), ProviderService::SETTING_JWKS_CACHE_TIMESTAMP, strval($this->timeFactory->getTime()));
+			// only cache a structurally valid key set: caching a malformed
+			// (e.g. error) response would break every login until it expires
+			if (is_array($rawJwks) && isset($rawJwks['keys']) && is_array($rawJwks['keys'])) {
+				$this->providerService->setSetting($provider->getId(), ProviderService::SETTING_JWKS_CACHE, $responseBody);
+				$this->logger->debug('[obtainJWK] setting cache', ['jwks_cache' => $responseBody]);
+				$this->providerService->setSetting($provider->getId(), ProviderService::SETTING_JWKS_CACHE_TIMESTAMP, strval($this->timeFactory->getTime()));
+			}
 		}
 
 		$fixedJwks = $this->fixJwksAlg($rawJwks, $tokenToDecode);
@@ -265,7 +269,7 @@ class DiscoveryService {
 		}
 
 		if ($matchingIndex === null) {
-			throw new \RuntimeException(sprintf(
+			throw new NoMatchingKeyException(sprintf(
 				'No matching key found in JWKS (alg=%s, kid=%s)',
 				$alg ?? 'unknown',
 				$kid ?? 'none'
