@@ -12,6 +12,7 @@ use OCA\UserOIDC\Service\LocalIdService;
 use OCP\AppFramework\Db\IMapperException;
 use OCP\AppFramework\Db\QBMapper;
 use OCP\Cache\CappedMemoryCache;
+use OCP\DB\Exception;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IConfig;
 use OCP\IDBConnection;
@@ -223,7 +224,23 @@ class UserMapper extends QBMapper {
 			$user->setProviderId($providerId);
 			$user->setSub($storedSub);
 		}
-		$user = $this->insert($user);
+		try {
+			$user = $this->insert($user);
+		} catch (Exception $e) {
+			if ($e->getReason() !== Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
+				throw $e;
+			}
+			// a parallel request inserted the row between our lookups above
+			// and this insert: return that row instead of failing
+			if (!$id4me) {
+				try {
+					return $this->getByProviderAndSub($providerId, $storedSub);
+				} catch (IMapperException $e2) {
+					// the conflict was on user_id only, look the row up that way
+				}
+			}
+			return $this->getUser($userId);
+		}
 		$this->userCache->set($userId, $user);
 		$created = true;
 		return $user;
