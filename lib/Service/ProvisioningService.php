@@ -307,7 +307,7 @@ class ProvisioningService {
 				if ($newDisplayName !== $oldDisplayName) {
 					$user->setDisplayName($newDisplayName);
 					if ($user->getBackendClassName() === Application::APP_ID) {
-						$backendUser = $this->userMapper->getOrCreate($providerId, $user->getUID());
+						$backendUser = $this->userMapper->getUser($user->getUID());
 						$backendUser->setDisplayName($newDisplayName);
 						$this->userMapper->update($backendUser);
 					}

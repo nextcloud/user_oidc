@@ -34,6 +34,7 @@ use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\RedirectResponse;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\HintException;
 use OCP\IConfig;
 use OCP\IL10N;
 use OCP\IRequest;
@@ -306,7 +307,13 @@ class Id4meController extends BaseOidcController {
 		}
 
 		// Insert or update user
-		$backendUser = $this->userMapper->getOrCreate($id4Me->getId(), $plainPayload['sub'], true, $created);
+		try {
+			$backendUser = $this->userMapper->getOrCreate($id4Me->getId(), $plainPayload['sub'], true, $created);
+		} catch (HintException $e) {
+			$this->logger->info('ID4ME user provisioning was rejected', ['exception' => $e]);
+			$message = $this->l10n->t('Your account could not be created. Please contact your administrator.');
+			return $this->build403TemplateResponse($message, Http::STATUS_FORBIDDEN, ['reason' => 'user creation denied'], false);
+		}
 		$user = $this->userManager->get($backendUser->getUserId());
 		if ($created) {
 			$this->auditLogger->userProvisioned($backendUser->getUserId(), $id4Me->getId(), 'id4me_login');
