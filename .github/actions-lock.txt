@@ -1,16 +1,16 @@
 # SPDX-FileCopyrightText: 2025 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: MIT
-723c8e27a0af5b37fb634ee35e60742e appstore-build-publish.yml
+b94c760c43cf8db9c847a762380de876 appstore-build-publish.yml
 9dad14cb3593202357410f219a1e1e1d dependabot-approve-merge.yml
 0ff0efd6f3f30dba409986cfa0855be3 fixup.yml
 c19a590abea036b5134419d8a045539a lint-eslint.yml
 33b32c871a5205de13cfac455ac7e3a0 node.yml
-4ad4864a5910cf74f27d8ff000fe4f73 openapi.yml
+d390d57a1a0b1eb1ad51f90539a96e4c openapi.yml
 c0309c46b2599b0b071961a28fa3e3e8 pr-feedback.yml
-58d55b805a7e91980b16749623677f69 psalm.yml
+af807299ccbec9756fe722607648bd46 psalm.yml
 3e3f2e8c60b239e731d4ebe4508aca65 release-relay.yml
 5e9f2d17ce026870ff3644530d2405f6 reuse.yml
 b98678f4eb572e57fe3e06eee6196b0c sync-workflow-templates.yml
 7ee5846bbd5ef66c0a119d1f56bcd7fc update-nextcloud-ocp-approve-merge.yml
-4f220db49d09bed9e424cd10602c68fa update-nextcloud-ocp.yml
+96ff5f59dd2566b52a1c8b073441d09f update-nextcloud-ocp.yml
 24eeefce30ee7ccc4c1b14c41b8adbeb npm-build.yml
