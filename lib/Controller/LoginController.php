@@ -20,6 +20,7 @@ use OCA\UserOIDC\AuditLog\AuditLogger;
 use OCA\UserOIDC\AuditLog\Operation;
 use OCA\UserOIDC\Db\ProviderMapper;
 use OCA\UserOIDC\Db\SessionMapper;
+use OCA\UserOIDC\Db\UserMapper;
 use OCA\UserOIDC\Event\TokenObtainedEvent;
 use OCA\UserOIDC\Event\UserObtainedTokenEvent;
 use OCA\UserOIDC\Helper\HttpClientHelper;
@@ -112,6 +113,7 @@ class LoginController extends BaseOidcController {
 		private IAppConfig $appConfig,
 		private IProvider $authTokenProvider,
 		private SessionMapper $sessionMapper,
+		private UserMapper $userMapper,
 		private ProvisioningService $provisioningService,
 		private IL10N $l10n,
 		private LoggerInterface $logger,
@@ -730,9 +732,13 @@ class LoginController extends BaseOidcController {
 			// an existing account the way it did before. Only accounts from other
 			// backends are eligible; provider identities go through the user mapper
 			// in provisionUser(). An ambiguous match is refused rather than guessed.
+			// The mapper table is the authoritative source for provider identities:
+			// the backend resolution order can mask an OIDC account behind another
+			// backend's class name, so the class name alone cannot exclude them.
 			$usersByEmail = array_filter(
 				$this->userManager->getByEmail($userId),
-				static fn (IUser $user): bool => $user->getBackendClassName() !== Application::APP_ID,
+				fn (IUser $user): bool => $user->getBackendClassName() !== Application::APP_ID
+					&& !$this->userMapper->userExists($user->getUID()),
 			);
 			if (count($usersByEmail) === 1) {
 				$existingUser = reset($usersByEmail);
