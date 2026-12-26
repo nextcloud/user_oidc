@@ -22,6 +22,7 @@ use OCA\UserOIDC\Db\ProviderMapper;
 use OCA\UserOIDC\Db\SessionMapper;
 use OCA\UserOIDC\Event\TokenObtainedEvent;
 use OCA\UserOIDC\Event\UserObtainedTokenEvent;
+use OCA\UserOIDC\Exception\NoMatchingKeyException;
 use OCA\UserOIDC\Helper\HttpClientHelper;
 use OCA\UserOIDC\Helper\TokenClaims;
 use OCA\UserOIDC\Service\DiscoveryService;
@@ -576,16 +577,18 @@ class LoginController extends BaseOidcController {
 				$this->logger->warning('Unsupported id_token when using "private key JWT"');
 			}
 		}
-		$jwks = $this->discoveryService->obtainJWK($provider, $idTokenRaw);
 		JWT::$leeway = 60;
 		try {
+			$jwks = $this->discoveryService->obtainJWK($provider, $idTokenRaw);
 			$idTokenPayload = JWT::decode($idTokenRaw, $jwks);
-		} catch (UnexpectedValueException $e) {
+		} catch (UnexpectedValueException|NoMatchingKeyException $e) {
+			// the cached JWKS may be stale after a key rotation on the
+			// provider side: retry once against the fresh set
 			$this->logger->debug('Failed to decode the JWT token, retrying with fresh JWK');
-			$jwks = $this->discoveryService->obtainJWK($provider, $idTokenRaw, false);
 			try {
+				$jwks = $this->discoveryService->obtainJWK($provider, $idTokenRaw, false);
 				$idTokenPayload = JWT::decode($idTokenRaw, $jwks);
-			} catch (UnexpectedValueException $e) {
+			} catch (UnexpectedValueException|NoMatchingKeyException $e) {
 				$this->logLoginFailure('invalid_token', $providerId);
 				throw $e;
 			}
