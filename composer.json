@@ -58,7 +58,8 @@
             "spomky-labs/aes-key-wrap"
         ],
         "excluded_packages": [
-            "psr/clock"
+            "psr/clock",
+            "symfony/deprecation-contracts"
         ],
         "delete_vendor_directories": true,
 		"override_autoload": {
