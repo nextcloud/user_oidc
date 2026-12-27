@@ -1,0 +1,30 @@
+--- a/src/PackageFinder.php
++++ b/src/PackageFinder.php
+@@ -8,6 +8,8 @@
+ 
+ class PackageFinder
+ {
++	private array $bySlug = [];
++
+     private ?Mozart $config = null;
+     public PackageFactory $factory;
+ 
+@@ -37,6 +39,10 @@
+             return null;
+         }
+ 
++        if (isset($this->bySlug[$slug])) {
++            return $this->bySlug[$slug];
++        }
++
+         if (empty($this->config)) {
+             throw new ConfigurationException("Config not set to find packages");
+         }
+@@ -52,6 +58,7 @@
+         $autoloaders = $overrideAutoload->getByKey($slug);
+ 
+         $package = $this->factory->createPackage($packageDir . 'composer.json', $autoloaders);
++        $this->bySlug[$slug] = $package;
+         $package->loadDependencies($this);
+         return $package;
+     }
