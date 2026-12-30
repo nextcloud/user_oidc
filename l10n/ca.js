@@ -81,7 +81,7 @@ OC.L10N.register(
     "Groups mapping" : "Mapatge dels grups",
     "Group admin for mapping" : "Mapatge de l'administrador de grup",
     "Extra attributes mapping" : "Mapatge d'atributs addicionals",
-    "Display name mapping" : "Mapatge del nom de visualització",
+    "Display name mapping" : "Mapatge del nom visible",
     "Birth date mapping" : "Mapatge de la data de naixement",
     "Pronouns mapping" : "Mapatge dels pronoms",
     "Gender mapping" : "Mapatge del gènere",
