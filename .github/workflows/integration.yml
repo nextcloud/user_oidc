@@ -108,9 +108,9 @@ jobs:
           ./occ config:system:set allow_local_remote_servers --value true --type bool
           ./occ config:system:set debug --value true --type bool
           cat config/config.php
-          ./occ user_oidc:provider nextcloudci -c nextcloud -s ff75b7c7-20f9-460b-b27c-16bd5d9b4cd0 -d http://127.0.0.1:8999/auth/realms/nextcloudci/.well-known/openid-configuration
+          ./occ user_oidc:provider nextcloudci -c nextcloud -s ff75b7c7-20f9-460b-b27c-16bd5d9b4cd0 -d http://127.0.0.1:8999/realms/nextcloudci/.well-known/openid-configuration
           php -S localhost:8080 &
-          curl -v http://127.0.0.1:8999/auth/realms/nextcloudci/.well-known/openid-configuration
+          curl -v -f --retry-all-errors --retry 30 --retry-delay 2 http://127.0.0.1:8999/realms/nextcloudci/.well-known/openid-configuration
 
       - name: Run integration tests
         working-directory: apps/${{ env.APP_NAME }}
