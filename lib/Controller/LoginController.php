@@ -22,11 +22,10 @@ use OCA\UserOIDC\Db\ProviderMapper;
 use OCA\UserOIDC\Db\SessionMapper;
 use OCA\UserOIDC\Event\TokenObtainedEvent;
 use OCA\UserOIDC\Event\UserObtainedTokenEvent;
-use OCA\UserOIDC\Helper\HttpClientHelper;
+use OCA\UserOIDC\Exception\ClientSecretDecryptionFailedException;
 use OCA\UserOIDC\Helper\TokenClaims;
 use OCA\UserOIDC\Service\DiscoveryService;
 use OCA\UserOIDC\Service\JweService;
-use OCA\UserOIDC\Service\JwkService;
 use OCA\UserOIDC\Service\LdapService;
 use OCA\UserOIDC\Service\OIDCService;
 use OCA\UserOIDC\Service\ProviderService;
@@ -62,7 +61,6 @@ use OCP\ISession;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
 use OCP\IUserSession;
-use OCP\Security\ICrypto;
 use OCP\Security\ISecureRandom;
 use OCP\Session\Exceptions\SessionNotAvailableException;
 use OCP\User\Events\BeforeUserLoggedInEvent;
@@ -101,7 +99,6 @@ class LoginController extends BaseOidcController {
 		private SettingsService $settingsService,
 		private ISecureRandom $random,
 		private ISession $session,
-		private HttpClientHelper $clientService,
 		private IURLGenerator $urlGenerator,
 		private IUserSession $userSession,
 		private IUserManager $userManager,
@@ -114,10 +111,8 @@ class LoginController extends BaseOidcController {
 		private ProvisioningService $provisioningService,
 		private IL10N $l10n,
 		private LoggerInterface $logger,
-		private ICrypto $crypto,
 		private TokenService $tokenService,
-		private OidcService $oidcService,
-		private JwkService $jwkService,
+		private OIDCService $oidcService,
 		private JweService $jweService,
 		private AuditLogger $auditLogger,
 	) {
@@ -444,7 +439,6 @@ class LoginController extends BaseOidcController {
 		$usePkce = $oidcSystemConfig['use_pkce'] ?? true;
 		$forcePkce = $usePkce === 'force';
 		$isPkceEnabled = $forcePkce || ($isPkceSupported && $usePkce);
-		$usePrivateKeyJwt = $this->providerService->getSetting($providerId, ProviderService::SETTING_USE_PRIVATE_KEY_JWT, '0') !== '0';
 
 		try {
 			$requestBody = [
@@ -457,48 +451,12 @@ class LoginController extends BaseOidcController {
 				$requestBody['code_verifier'] = $this->session->get(self::CODE_VERIFIER . $sessionKeySuffix);
 			}
 
-			$headers = [];
-			$tokenEndpointAuthMethod = $this->discoveryService->getTokenEndpointAuthMethod($discovery);
-
-			// private key JWT auth does not work with client_secret_basic, we don't wanna pass the client secret
-			if ($tokenEndpointAuthMethod === 'client_secret_basic' && !$usePrivateKeyJwt) {
-				try {
-					$providerClientSecret = $this->crypto->decrypt($provider->getClientSecret());
-				} catch (\Exception $e) {
-					$this->logger->error('Failed to decrypt the client secret', ['exception' => $e]);
-					$this->cleanupSessionState($sessionKeySuffix);
-					$message = $this->l10n->t('Failed to decrypt the OIDC provider client secret');
-					return $this->buildErrorTemplateResponse($message, Http::STATUS_BAD_REQUEST, [], false);
-				}
-				$headers = [
-					// RFC 6749 section 2.3.1: credentials are form-urlencoded before being base64 encoded
-					'Authorization' => 'Basic ' . base64_encode(urlencode($provider->getClientId()) . ':' . urlencode($providerClientSecret)),
-					'Content-Type' => 'application/x-www-form-urlencoded',
-				];
-			} else {
-				// Assuming client_secret_post as no other option is supported currently
-				$requestBody['client_id'] = $provider->getClientId();
-				if ($usePrivateKeyJwt) {
-					$requestBody['client_assertion_type'] = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer';
-					$requestBody['client_assertion'] = $this->jwkService->generateClientAssertion($provider, $discovery['issuer'], $code);
-				} else {
-					try {
-						$providerClientSecret = $this->crypto->decrypt($provider->getClientSecret());
-					} catch (\Exception $e) {
-						$this->logger->error('Failed to decrypt the client secret', ['exception' => $e]);
-						$this->cleanupSessionState($sessionKeySuffix);
-						$message = $this->l10n->t('Failed to decrypt the OIDC provider client secret');
-						return $this->buildErrorTemplateResponse($message, Http::STATUS_BAD_REQUEST, [], false);
-					}
-					$requestBody['client_secret'] = $providerClientSecret;
-				}
-			}
-
-			$body = $this->clientService->post(
-				$discovery['token_endpoint'],
-				$requestBody,
-				$headers
-			);
+			$body = $this->oidcService->requestToken($provider, $discovery, $requestBody);
+		} catch (ClientSecretDecryptionFailedException $e) {
+			$this->logger->error('Failed to decrypt the client secret', ['exception' => $e]);
+			$this->cleanupSessionState($sessionKeySuffix);
+			$message = $this->l10n->t('Failed to decrypt the OIDC provider client secret');
+			return $this->buildErrorTemplateResponse($message, Http::STATUS_BAD_REQUEST, [], false);
 		} catch (ClientException|ServerException $e) {
 			$response = $e->getResponse();
 			$body = (string)$response->getBody();
@@ -550,7 +508,7 @@ class LoginController extends BaseOidcController {
 		$this->eventDispatcher->dispatchTyped(new TokenObtainedEvent($data, $provider, $discovery));
 
 		$idTokenRaw = $data['id_token'];
-		if ($usePrivateKeyJwt) {
+		if ($this->providerService->usesPrivateKeyJwt($providerId)) {
 			// if kid is our private JWK, we have a JWE to decrypt
 			// if typ=JWT, we have a classic JWT to decode
 			$jwtParts = explode('.', $idTokenRaw, 3);

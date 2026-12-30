@@ -148,6 +148,10 @@ class ProviderService {
 		$this->appConfig->setValueString(Application::APP_ID, $this->getSettingsKey($providerId, $key), $value, lazy: true);
 	}
 
+	public function usesPrivateKeyJwt(int $providerId): bool {
+		return $this->getSetting($providerId, self::SETTING_USE_PRIVATE_KEY_JWT, '0') !== '0';
+	}
+
 	public function getSetting(int $providerId, string $key, string $default = ''): string {
 		$value = $this->appConfig->getValueString(Application::APP_ID, $this->getSettingsKey($providerId, $key), '', lazy: true);
 		if ($value === '') {
