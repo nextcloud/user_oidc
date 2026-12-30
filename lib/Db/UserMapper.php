@@ -171,13 +171,12 @@ class UserMapper extends QBMapper {
 	}
 
 	/**
+	 * Look up an existing OIDC user by immutable (provider_id, sub) first,
+	 * falling back to the derived userId (and backfilling provider_id/sub if missing).
+	 *
 	 * @param non-empty-string $sub
-	 * @param-out bool $created whether a new user was inserted
 	 */
-	public function getOrCreate(int $providerId, string $sub, bool $id4me = false, ?bool &$created = null): User {
-		$created = false;
-		// the sub is the stable identifier we want to keep around, so guard it
-		// against the column length the same way the userId is further below
+	public function findExisting(int $providerId, string $sub, bool $id4me = false): ?User {
 		$storedSub = strlen($sub) > 256 ? hash('sha256', $sub) : $sub;
 
 		// ID4me authority ids and OIDC provider ids are separate sequences that
@@ -196,7 +195,6 @@ class UserMapper extends QBMapper {
 		}
 
 		$userId = $this->idService->getId($providerId, $sub, $id4me);
-
 		if (strlen($userId) > 64) {
 			$userId = hash('sha256', $userId);
 		}
@@ -213,7 +211,27 @@ class UserMapper extends QBMapper {
 			}
 			return $user;
 		} catch (IMapperException $e) {
-			// just ignore and continue
+			return null;
+		}
+	}
+
+	/**
+	 * @param non-empty-string $sub
+	 * @param-out bool $created whether a new user was inserted
+	 */
+	public function getOrCreate(int $providerId, string $sub, bool $id4me = false, ?bool &$created = null): User {
+		$created = false;
+		$existing = $this->findExisting($providerId, $sub, $id4me);
+		if ($existing !== null) {
+			return $existing;
+		}
+
+		// the sub is the stable identifier we want to keep around, so guard it
+		// against the column length the same way the userId is further below
+		$storedSub = strlen($sub) > 256 ? hash('sha256', $sub) : $sub;
+		$userId = $this->idService->getId($providerId, $sub, $id4me);
+		if (strlen($userId) > 64) {
+			$userId = hash('sha256', $userId);
 		}
 
 		$user = new User();

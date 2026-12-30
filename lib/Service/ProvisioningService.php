@@ -252,14 +252,25 @@ class ProvisioningService {
 			$oidcSystemConfig = $this->config->getSystemValue('user_oidc', []);
 			$isUserCreationDisabled = isset($oidcSystemConfig['disable_account_creation'])
 				&& in_array($oidcSystemConfig['disable_account_creation'], [true, 'true', 1, '1'], true);
+			$mappedUid = $event->getValue() ?? '';
 			if ($isUserCreationDisabled) {
-				return [
-					'user' => null,
-					'userData' => $oidcGssUserData,
-				];
+				if ($mappedUid === '') {
+					return [
+						'user' => null,
+						'userData' => $oidcGssUserData,
+					];
+				}
+				$backendUser = $this->userMapper->findExisting($providerId, $mappedUid);
+				if ($backendUser === null) {
+					return [
+						'user' => null,
+						'userData' => $oidcGssUserData,
+					];
+				}
+			} else {
+				$backendUser = $this->userMapper->getOrCreate($providerId, $mappedUid);
 			}
 
-			$backendUser = $this->userMapper->getOrCreate($providerId, $event->getValue() ?? '');
 			$this->logger->debug('User obtained from the OIDC user backend: ' . $backendUser->getUserId());
 
 			$user = $this->userManager->get($backendUser->getUserId());
