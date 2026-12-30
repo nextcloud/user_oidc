@@ -33,6 +33,7 @@ use OCP\Files\IRootFolder;
 use OCP\Files\ISetupManager;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
+use OCP\HintException;
 use OCP\IConfig;
 use OCP\IRequest;
 use OCP\ISession;
@@ -371,7 +372,12 @@ class Backend extends ABackend implements IPasswordConfirmationBackend, IGetDisp
 							}
 							if ($existingUser === null) {
 								// only create the user in our backend if the user does not exist in another backend
-								$backendUser = $this->userMapper->getOrCreate($provider->getId(), $tokenUserId, created: $created);
+								try {
+									$backendUser = $this->userMapper->getOrCreate($provider->getId(), $tokenUserId, created: $created);
+								} catch (HintException $e) {
+									$this->logger->info('OIDC bearer user provisioning was rejected', ['exception' => $e]);
+									return '';
+								}
 								$userId = $backendUser->getUserId();
 								if ($created) {
 									$this->auditLogger->userProvisioned($userId, $provider->getId(), 'bearer_token');
