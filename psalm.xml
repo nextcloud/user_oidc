@@ -68,6 +68,7 @@
 	</issueHandlers>
 	<stubs>
 		<file name="tests/stubs/oc_util.php" />
+		<file name="tests/stubs/oc_repair_events.php" />
 		<file name="tests/stubs/oc_core_command_base.php" />
 		<file name="tests/stubs/oc_hooks_emitter.php" />
 		<file name="tests/stubs/oc_core_command_base.php" />
