@@ -723,6 +723,18 @@ class LoginController extends BaseOidcController {
 		}
 
 		$existingUser = $this->userManager->get($userId);
+		if ($existingUser === null && $softAutoProvisionAllowed) {
+			$emailAttribute = $this->providerService->getSetting($providerId, ProviderService::SETTING_MAPPING_EMAIL, 'email');
+			$email = $this->provisioningService->getClaimValue($idTokenPayload, $emailAttribute, $providerId);
+			$emailVerified = ($idTokenPayload->email_verified ?? false) === true;
+
+			if ($email !== null && $email !== '' && $emailVerified) {
+				$usersByEmail = $this->userManager->getByEmail($email);
+				if (count($usersByEmail) === 1) {
+					$existingUser = $usersByEmail[0];
+				}
+			}
+		}
 		if ($existingUser !== null && $this->ldapService->isLdapDeletedUser($existingUser)) {
 			$existingUser = null;
 		}
