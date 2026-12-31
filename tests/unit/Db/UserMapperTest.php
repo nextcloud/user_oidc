@@ -11,6 +11,7 @@ use OCA\UserOIDC\Db\User;
 use OCA\UserOIDC\Db\UserMapper;
 use OCA\UserOIDC\Service\LocalIdService;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\DB\Exception;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use PHPUnit\Framework\Assert;
@@ -180,5 +181,127 @@ class UserMapperTest extends TestCase {
 
 		$user = $this->userMapper->getOrCreate(1, 'alice', true);
 		Assert::assertSame($existing, $user);
+	}
+
+	public function testGetOrCreateReturnsRowInsertedByParallelRequest(): void {
+		$winner = new User();
+		$winner->setUserId('raced-user');
+		$winner->setDisplayName('Raced User');
+		$winner->setProviderId(5);
+		$winner->setSub('the-sub');
+
+		$lookupCalls = 0;
+		$this->userMapper->expects(self::exactly(2))
+			->method('getByProviderAndSub')
+			->willReturnCallback(function () use (&$lookupCalls, $winner) {
+				$lookupCalls++;
+				if ($lookupCalls === 1) {
+					throw new DoesNotExistException('No user');
+				}
+				return $winner;
+			});
+
+		$this->idService->expects(self::once())->method('getId')->willReturn('raced-user');
+
+		$this->userMapper->expects(self::once())
+			->method('getUser')
+			->willThrowException(new DoesNotExistException('No user'));
+
+		$uniqueViolation = $this->createMock(Exception::class);
+		$uniqueViolation->method('getReason')->willReturn(Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION);
+		$this->userMapper->expects(self::once())
+			->method('insert')
+			->willThrowException($uniqueViolation);
+
+		$created = null;
+		$user = $this->userMapper->getOrCreate(5, 'the-sub', created: $created);
+		Assert::assertSame($winner, $user);
+		Assert::assertFalse($created);
+	}
+
+	public function testGetOrCreateRaceFallsBackToUserIdLookup(): void {
+		// the conflict may be on the user_id unique index only, e.g. a row
+		// provisioned before provider_id/sub existed or a cross-provider uid
+		// collision: the (provider, sub) lookup misses, the uid one wins
+		$winner = new User();
+		$winner->setUserId('raced-user');
+		$winner->setDisplayName('Raced User');
+
+		$this->userMapper->expects(self::exactly(2))
+			->method('getByProviderAndSub')
+			->willThrowException(new DoesNotExistException('No user'));
+
+		$this->idService->expects(self::once())->method('getId')->willReturn('raced-user');
+
+		$getUserCalls = 0;
+		$this->userMapper->expects(self::exactly(2))
+			->method('getUser')
+			->with('raced-user')
+			->willReturnCallback(function () use (&$getUserCalls, $winner) {
+				$getUserCalls++;
+				if ($getUserCalls === 1) {
+					throw new DoesNotExistException('No user');
+				}
+				return $winner;
+			});
+
+		$uniqueViolation = $this->createMock(Exception::class);
+		$uniqueViolation->method('getReason')->willReturn(Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION);
+		$this->userMapper->expects(self::once())
+			->method('insert')
+			->willThrowException($uniqueViolation);
+
+		$user = $this->userMapper->getOrCreate(5, 'the-sub');
+		Assert::assertSame($winner, $user);
+	}
+
+	public function testGetOrCreateRaceResolvesForId4meByUserId(): void {
+		$winner = new User();
+		$winner->setUserId('id4me-user');
+
+		$this->userMapper->expects(self::never())->method('getByProviderAndSub');
+		$this->idService->expects(self::once())->method('getId')->with(1, 'alice', true)->willReturn('id4me-user');
+
+		$getUserCalls = 0;
+		$this->userMapper->expects(self::exactly(2))
+			->method('getUser')
+			->with('id4me-user')
+			->willReturnCallback(function () use (&$getUserCalls, $winner) {
+				$getUserCalls++;
+				if ($getUserCalls === 1) {
+					throw new DoesNotExistException('No user');
+				}
+				return $winner;
+			});
+
+		$uniqueViolation = $this->createMock(Exception::class);
+		$uniqueViolation->method('getReason')->willReturn(Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION);
+		$this->userMapper->expects(self::once())
+			->method('insert')
+			->willThrowException($uniqueViolation);
+
+		$user = $this->userMapper->getOrCreate(1, 'alice', true);
+		Assert::assertSame($winner, $user);
+	}
+
+	public function testGetOrCreateRethrowsOtherDatabaseErrors(): void {
+		$this->userMapper->expects(self::once())
+			->method('getByProviderAndSub')
+			->willThrowException(new DoesNotExistException('No user'));
+
+		$this->idService->expects(self::once())->method('getId')->willReturn('raced-user');
+
+		$this->userMapper->expects(self::once())
+			->method('getUser')
+			->willThrowException(new DoesNotExistException('No user'));
+
+		$databaseError = $this->createMock(Exception::class);
+		$databaseError->method('getReason')->willReturn(Exception::REASON_SERVER);
+		$this->userMapper->expects(self::once())
+			->method('insert')
+			->willThrowException($databaseError);
+
+		$this->expectException(Exception::class);
+		$this->userMapper->getOrCreate(5, 'the-sub');
 	}
 }

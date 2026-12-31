@@ -1,0 +1,17 @@
+{
+    "_hash": "c915592ba641077906996818c1e595e3d5d81af97cd264cbdf4c46ca4a80d5c3",
+    "patches": {
+        "coenjacobs/mozart": [
+            {
+                "package": "coenjacobs/mozart",
+                "description": "Fix infinite recursion on cyclic dependency graphs (web-token/jwt-library cycle)",
+                "url": "patches/mozart-cyclic-deps.patch",
+                "sha256": "f10c4021699f351b8d4c89770efb5c50eaef003da98d916bac90115a7394e167",
+                "depth": 1,
+                "extra": {
+                    "provenance": "root"
+                }
+            }
+        ]
+    }
+}
