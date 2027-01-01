@@ -2,6 +2,11 @@
   "name": "nextcloud/user_oidc",
   "description": "OIDC backend for Nextcloud",
   "license": "AGPL3",
+  "autoload": {
+    "files": [
+      "lib/mozart-autoload.php"
+    ]
+  },
   "config": {
     "optimize-autoloader": true,
     "classmap-authoritative": false,

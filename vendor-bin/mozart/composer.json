@@ -1,10 +1,21 @@
 {
-    "require": {
-        "coenjacobs/mozart": "^1.2"
-    },
-    "config": {
-        "platform": {
-            "php": "8.2.27"
-        }
-    }
+	"require": {
+		"coenjacobs/mozart": "^1.2",
+		"cweagans/composer-patches": "^2.0"
+	},
+	"config": {
+		"platform": {
+			"php": "8.2.27"
+		},
+		"allow-plugins": {
+			"cweagans/composer-patches": true
+		}
+	},
+	"extra": {
+		"patches": {
+			"coenjacobs/mozart": {
+				"Fix infinite recursion on cyclic dependency graphs (web-token/jwt-library cycle)": "patches/mozart-cyclic-deps.patch"
+			}
+		}
+	}
 }

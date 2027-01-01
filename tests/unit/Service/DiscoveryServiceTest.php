@@ -7,6 +7,8 @@
 
 declare(strict_types=1);
 
+use OCA\UserOIDC\Db\Provider;
+use OCA\UserOIDC\Exception\NoMatchingKeyException;
 use OCA\UserOIDC\Helper\HttpClientHelper;
 use OCA\UserOIDC\Service\DiscoveryService;
 use OCA\UserOIDC\Service\ProviderService;
@@ -151,6 +153,74 @@ class DiscoveryServiceTest extends TestCase {
 		Assert::assertEquals('EC', $result['keys'][0]['kty']);
 		Assert::assertEquals('ec-key-1', $result['keys'][0]['kid']);
 		Assert::assertEquals('EC', $result['keys'][1]['kty']);
+	}
+
+	/**
+	 * After the provider rotated its signing key, the cached JWKS has no
+	 * key for the token's kid: fixJwksAlg must surface that specific case
+	 * so callers can retry against a fresh JWKS.
+	 */
+	public function testFixJwksAlgThrowsNoMatchingKeyExceptionOnKidMismatch() {
+		$header = json_encode(['alg' => 'RS256', 'kid' => 'rotated-key', 'typ' => 'JWT']);
+		$payload = json_encode(['sub' => '1234']);
+		$fakeJwt = rtrim(strtr(base64_encode($header), '+/', '-_'), '=')
+			. '.' . rtrim(strtr(base64_encode($payload), '+/', '-_'), '=')
+			. '.fake-signature';
+
+		$jwks = [
+			'keys' => [
+				[
+					'kty' => 'RSA',
+					'kid' => 'old-key',
+					'use' => 'sig',
+					'n' => str_repeat('A', 342),
+					'e' => 'AQAB',
+				],
+			],
+		];
+
+		$this->config->method('getSystemValue')
+			->with('user_oidc', [])
+			->willReturn(['validate_jwk_strength' => false]);
+
+		$this->expectException(NoMatchingKeyException::class);
+		$this->expectExceptionMessage('rotated-key');
+		$this->discoveryService->fixJwksAlg($jwks, $fakeJwt);
+	}
+
+	/**
+	 * A malformed JWKS response (HTTP 200 without a "keys" array) must not
+	 * be written to the cache: caching it would break every login until
+	 * the entry expired.
+	 */
+	public function testObtainJWKDoesNotCacheMalformedJwksResponse() {
+		$provider = new Provider();
+		$provider->setId(42);
+		$provider->setDiscoveryEndpoint('https://idp.example.com/.well-known/openid-configuration');
+
+		$header = json_encode(['alg' => 'RS256', 'kid' => 'rsa-key-1', 'typ' => 'JWT']);
+		$payload = json_encode(['sub' => '1234']);
+		$fakeJwt = rtrim(strtr(base64_encode($header), '+/', '-_'), '=')
+			. '.' . rtrim(strtr(base64_encode($payload), '+/', '-_'), '=')
+			. '.fake-signature';
+
+		// no fresh JWKS cache -> fetch path
+		$this->providerService->expects(self::once())
+			->method('getSetting')
+			->with(42, ProviderService::SETTING_JWKS_CACHE_TIMESTAMP)
+			->willReturn('');
+
+		$this->clientHelper->method('get')
+			->willReturnCallback(fn (string $url) => match ($url) {
+				'https://idp.example.com/.well-known/openid-configuration' => json_encode(['jwks_uri' => 'https://idp.example.com/jwks']),
+				'https://idp.example.com/jwks' => '{"error":"temporarily_unavailable"}',
+			});
+
+		$this->providerService->expects(self::never())->method('setSetting');
+
+		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage('Invalid JWKS');
+		$this->discoveryService->obtainJWK($provider, $fakeJwt);
 	}
 
 	public static function tokenEndpointAuthMethodProvider(): array {
