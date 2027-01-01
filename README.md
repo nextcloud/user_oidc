@@ -68,7 +68,7 @@ Supported values include:
 * `consent`
 * `internal` (custom)
 
-The `internal` prompt is specific to **[OAuth2 Passport Server](https://github.com/elyerr/oauth2-passport-server)** and is designed to enable seamless login
+The `internal` prompt is specific to **[OAuth2 Passport Server](https://github.com/elyerrlabs/oauth2-passport-server)** and is designed to enable seamless login
 for private or internal applications without requiring user consent or interaction.
 
 Documentation for all supported prompt values is available here:
