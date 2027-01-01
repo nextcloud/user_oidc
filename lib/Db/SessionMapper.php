@@ -71,17 +71,15 @@ class SessionMapper extends QBMapper {
 	}
 
 	/**
-	 * Find session by sid and optionally sub and iss
+	 * Find sessions by sid and optionally sub and iss
 	 *
 	 * @param string $sid
 	 * @param string|null $sub
 	 * @param string|null $iss
-	 * @return Session
-	 * @throws DoesNotExistException
+	 * @return Session[]
 	 * @throws Exception
-	 * @throws MultipleObjectsReturnedException
 	 */
-	public function findSessionBySid(string $sid, ?string $sub = null, ?string $iss = null): Session {
+	public function findSessionsBySid(string $sid, ?string $sub = null, ?string $iss = null): array {
 		$qb = $this->db->getQueryBuilder();
 
 		$qb->select('*')
@@ -99,6 +97,25 @@ class SessionMapper extends QBMapper {
 				$qb->expr()->eq('iss', $qb->createNamedParameter($iss, IQueryBuilder::PARAM_STR))
 			);
 		}
+
+		return $this->findEntities($qb);
+	}
+
+	/**
+	 * @param string $ncSessionId
+	 * @return Session
+	 * @throws DoesNotExistException
+	 * @throws Exception
+	 * @throws MultipleObjectsReturnedException
+	 */
+	public function findSessionByNcSessionId(string $ncSessionId): Session {
+		$qb = $this->db->getQueryBuilder();
+
+		$qb->select('*')
+			->from($this->getTableName())
+			->where(
+				$qb->expr()->eq('nc_session_id', $qb->createNamedParameter($ncSessionId, IQueryBuilder::PARAM_STR))
+			);
 
 		return $this->findEntity($qb);
 	}
@@ -158,11 +175,11 @@ class SessionMapper extends QBMapper {
 	/**
 	 * Create or update a Nextcloud Oidc session
 	 *
-	 * We have a unique constraint on the "sid" column because there cannot be multiple Nextcloud Oidc sessions for the same IdP session (sid)
-	 * So if we log in with an IdP session that was already used in a previous Nextcloud Oidc session, we can safely assume
-	 * the related real Nextcloud session does not exist anymore. So we update the row for this "sid".
-	 *
-	 * In short: If there are multiple Nextcloud logins using the same IdP session, we only store the last one
+	 * There is one row per Nextcloud session (unique "nc_session_id"). Several Nextcloud sessions can share
+	 * the same IdP session (sid), for example when the same browser logs in on several Nextcloud hostnames,
+	 * or when the IdP does not provide a sid at all ("fallback-sid"). Each of them gets its own row so a
+	 * back-channel logout can end all of them.
+	 * If a row already exists for this Nextcloud session, it is updated.
 	 *
 	 * @param string $sid
 	 * @param string $sub
@@ -183,8 +200,8 @@ class SessionMapper extends QBMapper {
 		$createdAt = (new DateTime())->getTimestamp();
 
 		try {
-			// do not create if one with same sid already exists (which should not happen)
-			$existingSession = $this->findSessionBySid($sid);
+			$existingSession = $this->findSessionByNcSessionId($ncSessionId);
+			$existingSession->setSid($sid);
 			$existingSession->setSub($sub);
 			$existingSession->setIss($iss);
 			$existingSession->setAuthtokenId($authtokenId);
